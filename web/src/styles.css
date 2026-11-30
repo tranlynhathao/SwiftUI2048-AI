@@ -1,12 +1,12 @@
 :root {
   --bg: #faf8f0;
-  --panel: #bcaca0;
+  --panel: #7f7064; /* white text on it: 4.77:1 */
   --board-bg: #b8a99c;
   --cell-empty: #cdc1b4;
   --title: #776e65;
-  --subtitle: #998f85;
-  --accent: #3b9bd6;
-  --neutral: #8f867c;
+  --subtitle: #6f665d; /* on --bg: 5.29:1 */
+  --accent: #2272a8; /* white on it 5.2:1, on --bg 4.89:1 */
+  --neutral: #6e665e; /* white on it: 5.64:1 */
   --warn: #c84d4d;
   --win: #edc22e;
   --text-on-dark: #f9f6f2;
@@ -40,7 +40,7 @@ html, body {
 .subtitle { color: var(--subtitle); font-size: 13px; font-weight: 500; margin-top: 2px; }
 
 .badge {
-  font-size: 11px; font-weight: 700; color: #fff;
+  font-size: 11px; font-weight: 700; color: #4a3f1c; /* on --win: see below */
   background: var(--win); padding: 4px 9px; border-radius: 999px;
   letter-spacing: .2px;
 }
@@ -52,9 +52,10 @@ html, body {
   background: var(--panel); border-radius: var(--radius);
   padding: 10px 6px; text-align: center; display: flex; flex-direction: column; gap: 3px;
 }
-.score-card .label { font-size: 10px; font-weight: 700; letter-spacing: .6px; color: rgba(255,255,255,.85); text-transform: uppercase; }
+.score-card .label { font-size: 10px; font-weight: 700; letter-spacing: .6px; color: #fff; text-transform: uppercase; }
 .score-card .value { font-size: 20px; font-weight: 800; color: #fff; line-height: 1.1; }
-.score-card.win .value { color: #fff; }
+/* white on the yellow --win is 1.7:1; this dark brown is 6.1:1 */
+.score-card.win .label, .score-card.win .value { color: #4a3f1c; }
 .score-card.win { background: var(--win); }
 
 /* Board */
@@ -103,7 +104,7 @@ html, body {
 .overlay-card { background: var(--panel); border-radius: 14px; padding: 22px 26px; text-align: center; box-shadow: 0 12px 40px rgba(0,0,0,.3); min-width: 220px; }
 .overlay-card h2 { color: #fff; font-size: 24px; margin-bottom: 12px; }
 .overlay-card dl { display: grid; grid-template-columns: 1fr auto; gap: 5px 18px; margin-bottom: 16px; }
-.overlay-card dt { color: rgba(255,255,255,.85); font-size: 13px; text-align: left; }
+.overlay-card dt { color: #fff; font-size: 13px; text-align: left; }
 .overlay-card dd { color: #fff; font-size: 13px; font-weight: 700; text-align: right; }
 
 /* Controls */
@@ -117,7 +118,7 @@ html, body {
 .btn:hover { filter: brightness(1.06); }
 .btn:active { filter: brightness(.95); }
 .btn.primary { background: var(--accent); }
-.btn.subtle { background: #c9bfb3; color: #5a5249; }
+.btn.subtle { background: #c9bfb3; color: #4a433c; }
 .btn:disabled { opacity: .45; cursor: default; filter: none; }
 
 .segmented-row { gap: 18px; }
@@ -126,7 +127,7 @@ html, body {
 .segmented { display: inline-flex; background: #d8cdbf; border-radius: 8px; padding: 2px; }
 .segmented button {
   border: none; background: transparent; cursor: pointer;
-  font-size: 12px; font-weight: 600; color: #6f665c;
+  font-size: 12px; font-weight: 600; color: #4f4840;
   padding: 5px 11px; border-radius: 6px; transition: background .12s ease, color .12s ease;
 }
 .segmented button.active { background: #fff; color: var(--title); box-shadow: 0 1px 2px rgba(0,0,0,.12); }
@@ -143,7 +144,7 @@ html, body {
 .footer { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; color: var(--subtitle); font-size: 12px; }
 .footer a { color: var(--accent); text-decoration: none; }
 .footer a:hover { text-decoration: underline; }
-.footer .sep { opacity: .5; }
+.footer .sep { color: var(--subtitle); }
 
 @media (max-width: 380px) {
   .header h1 { font-size: 34px; }
