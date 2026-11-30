@@ -65,10 +65,10 @@ html, body {
   border-radius: 14px;
   padding: var(--gap);
   display: grid;
-  grid-template-columns: repeat(4, 1fr);
   grid-template-rows: repeat(4, 1fr);
   gap: var(--gap);
 }
+.board-row { display: grid; grid-template-columns: repeat(4, 1fr); gap: var(--gap); min-height: 0; }
 .cell {
   border-radius: 8px;
   background: var(--cell-empty);
