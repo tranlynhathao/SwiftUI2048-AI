@@ -2,7 +2,7 @@
 <html lang="en">
   <head>
     <meta charset="UTF-8" />
-    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
     <meta name="description" content="2048 AI powered by a C++ Expectimax engine compiled to WebAssembly." />
     <title>2048 AI · C++ Expectimax in WebAssembly</title>
   </head>
@@ -24,7 +24,7 @@
       </section>
 
       <section class="board-wrap">
-        <div id="board" class="board" aria-label="2048 board"></div>
+        <div id="board" class="board" role="table" aria-label="2048 board, 4 rows by 4 columns"></div>
         <div id="overlay" class="overlay hidden">
           <div class="overlay-card">
             <h2>Game Over</h2>
@@ -43,20 +43,20 @@
         </div>
         <div class="control-row segmented-row">
           <div class="seg-group">
-            <span class="seg-label">Speed</span>
-            <div id="speed" class="segmented" role="group">
-              <button data-speed="slow">Slow</button>
-              <button data-speed="normal" class="active">Normal</button>
-              <button data-speed="fast">Fast</button>
-              <button data-speed="turbo">Turbo</button>
+            <span class="seg-label" id="speed-label">Speed</span>
+            <div id="speed" class="segmented" role="group" aria-labelledby="speed-label">
+              <button type="button" data-speed="slow" aria-pressed="false">Slow</button>
+              <button type="button" data-speed="normal" class="active" aria-pressed="true">Normal</button>
+              <button type="button" data-speed="fast" aria-pressed="false">Fast</button>
+              <button type="button" data-speed="turbo" aria-pressed="false">Turbo</button>
             </div>
           </div>
           <div class="seg-group">
-            <span class="seg-label">Depth</span>
-            <div id="depth" class="segmented" role="group">
-              <button data-depth="1" class="active">1</button>
-              <button data-depth="2">2</button>
-              <button data-depth="3">3</button>
+            <span class="seg-label" id="depth-label">Depth</span>
+            <div id="depth" class="segmented" role="group" aria-labelledby="depth-label">
+              <button type="button" data-depth="1" class="active" aria-pressed="true">1</button>
+              <button type="button" data-depth="2" aria-pressed="false">2</button>
+              <button type="button" data-depth="3" aria-pressed="false">3</button>
             </div>
           </div>
         </div>
@@ -69,9 +69,9 @@
 
       <footer class="footer">
         <span>Native macOS&nbsp;+&nbsp;WebAssembly demo</span>
-        <span class="sep">·</span>
+        <span class="sep" aria-hidden="true">·</span>
         <span>C++ AI&nbsp;→&nbsp;WASM</span>
-        <span class="sep">·</span>
+        <span class="sep" aria-hidden="true">·</span>
         <a id="repo-link" href="https://github.com/tranlynhathao/SwiftUI2048-AI" target="_blank" rel="noopener">GitHub</a>
       </footer>
     </main>

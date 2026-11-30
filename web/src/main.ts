@@ -31,14 +31,23 @@ async function main(): Promise<void> {
   const game = new Game(wasm);
   const ai = new AIController(game, render);
 
-  // Build the 16 board cells once.
+  // Build the board once: 4 rows of 4 cells, as a table, so assistive
+  // technology reads every cell with its row, column and value.
   const boardEl = $("board");
   const cells: HTMLDivElement[] = [];
-  for (let i = 0; i < 16; i++) {
-    const d = document.createElement("div");
-    d.className = "cell";
-    boardEl.appendChild(d);
-    cells.push(d);
+  for (let r = 0; r < 4; r++) {
+    const row = document.createElement("div");
+    row.className = "board-row";
+    row.setAttribute("role", "row");
+    row.setAttribute("aria-label", `Row ${r + 1}`);
+    for (let c = 0; c < 4; c++) {
+      const d = document.createElement("div");
+      d.className = "cell";
+      d.setAttribute("role", "cell");
+      row.appendChild(d);
+      cells.push(d);
+    }
+    boardEl.appendChild(row);
   }
   let prev: number[][] = [[0, 0, 0, 0], [0, 0, 0, 0], [0, 0, 0, 0], [0, 0, 0, 0]];
 
@@ -49,6 +58,7 @@ async function main(): Promise<void> {
         const v = g[r][c];
         const el = cells[r * 4 + c];
         el.textContent = v ? String(v) : "";
+        el.setAttribute("aria-label", `Row ${r + 1}, column ${c + 1}: ${v ? v : "empty"}`);
         let cls = "cell";
         if (v) {
           cls += ` t${v}`;
@@ -77,7 +87,9 @@ async function main(): Promise<void> {
   function setSegActive(groupId: string, attr: string, value: string): void {
     const group = $(groupId);
     group.querySelectorAll("button").forEach((b) => {
-      b.classList.toggle("active", (b as HTMLElement).dataset[attr] === value);
+      const on = (b as HTMLElement).dataset[attr] === value;
+      b.classList.toggle("active", on);
+      b.setAttribute("aria-pressed", on ? "true" : "false");
     });
   }
 
