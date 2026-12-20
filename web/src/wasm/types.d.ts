@@ -5,6 +5,9 @@ interface AI2048RawModule {
   _wasm_ai_create(depth: number): number;
   _wasm_ai_destroy(handle: number): void;
   _wasm_ai_best_move(handle: number, board: bigint): number;
+  _wasm_ai_last_score(handle: number, direction: number): number;
+  _wasm_ai_last_depth(handle: number, direction: number): number;
+  _wasm_ai_last_states(handle: number): number;
   _wasm_apply_move(board: bigint, direction: number): bigint;
   _wasm_is_move_legal(board: bigint, direction: number): number;
   _wasm_move_score_delta(board: bigint, direction: number): number;

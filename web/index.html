@@ -2,79 +2,119 @@
 <html lang="en">
   <head>
     <meta charset="UTF-8" />
-    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-    <meta name="description" content="2048 AI powered by a C++ Expectimax engine compiled to WebAssembly." />
-    <title>2048 AI · C++ Expectimax in WebAssembly</title>
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
+    <meta name="description" content="Play 2048 or watch an Expectimax engine play it. The C++ search runs in your browser through WebAssembly and shows how it ranks every move." />
+    <meta name="theme-color" content="#2b1d14" />
+    <meta name="color-scheme" content="light dark" />
+    <link rel="icon" type="image/svg+xml" href="/favicon.svg" />
+    <title>2048 AI · watch the engine think</title>
   </head>
   <body>
-    <main class="app">
-      <header class="header">
-        <div class="title-row">
-          <h1>2048 <span class="accent">AI</span></h1>
-          <span id="win-badge" class="badge hidden">2048 reached</span>
-        </div>
-        <p class="subtitle">C++ Expectimax autoplay, compiled to WebAssembly</p>
-      </header>
+    <a class="skip" href="#engine">Skip to the engine controls</a>
+    <main class="case" id="case">
+      <section class="table table--play" aria-label="Game">
+        <header class="masthead">
+          <h1 class="wordmark">
+            <svg class="wordmark__cube" viewBox="0 0 40 40" aria-hidden="true" focusable="false"><use href="#cube-mark" /></svg>
+            <span class="wordmark__text">2048 <em>AI</em></span>
+          </h1>
+          <dl class="tally">
+            <div class="tally__item"><dt>Score</dt><dd id="score">0</dd></div>
+            <div class="tally__item"><dt>Best</dt><dd id="best">0</dd></div>
+            <div class="tally__item tally__item--minor"><dt>Moves</dt><dd id="moves">0</dd></div>
+            <div class="tally__item tally__item--minor"><dt>Top tile</dt><dd id="top-tile">0</dd></div>
+          </dl>
+        </header>
 
-      <section class="scores">
-        <div class="score-card"><span class="label">Score</span><span id="score" class="value">0</span></div>
-        <div class="score-card"><span class="label">Best</span><span id="best" class="value">0</span></div>
-        <div class="score-card"><span class="label">Moves</span><span id="moves" class="value">0</span></div>
-        <div class="score-card" id="maxtile-card"><span class="label">Max Tile</span><span id="maxtile" class="value">—</span></div>
-      </section>
-
-      <section class="board-wrap">
-        <div id="board" class="board" role="table" aria-label="2048 board, 4 rows by 4 columns"></div>
-        <div id="overlay" class="overlay hidden">
-          <div class="overlay-card">
-            <h2>Game Over</h2>
-            <dl id="overlay-stats"></dl>
-            <button id="overlay-newgame" class="btn primary">New Game</button>
-          </div>
-        </div>
-      </section>
-
-      <section class="controls">
-        <div class="control-row">
-          <button id="newgame" class="btn">New Game</button>
-          <button id="startpause" class="btn primary">Start AI</button>
-          <button id="step" class="btn">Step</button>
-          <button id="resetbest" class="btn subtle">Reset Best</button>
-        </div>
-        <div class="control-row segmented-row">
-          <div class="seg-group">
-            <span class="seg-label" id="speed-label">Speed</span>
-            <div id="speed" class="segmented" role="group" aria-labelledby="speed-label">
-              <button type="button" data-speed="slow" aria-pressed="false">Slow</button>
-              <button type="button" data-speed="normal" class="active" aria-pressed="true">Normal</button>
-              <button type="button" data-speed="fast" aria-pressed="false">Fast</button>
-              <button type="button" data-speed="turbo" aria-pressed="false">Turbo</button>
-            </div>
-          </div>
-          <div class="seg-group">
-            <span class="seg-label" id="depth-label">Depth</span>
-            <div id="depth" class="segmented" role="group" aria-labelledby="depth-label">
-              <button type="button" data-depth="1" class="active" aria-pressed="true">1</button>
-              <button type="button" data-depth="2" aria-pressed="false">2</button>
-              <button type="button" data-depth="3" aria-pressed="false">3</button>
+        <div class="felt felt--board">
+          <p class="banner" id="banner" hidden></p>
+          <div class="board" id="board" data-loading="true">
+            <div class="board__wells" id="wells" role="grid" aria-label="Board, 4 by 4. Use the arrow keys to move."></div>
+            <div class="board__tiles" id="tiles" aria-hidden="true"></div>
+            <div class="board__hint" id="board-hint" aria-hidden="true"></div>
+            <div class="board__veil" id="veil">
+              <div class="veil__card" id="veil-card" tabindex="-1">
+                <p class="veil__title" id="veil-title">Setting up the board…</p>
+                <p class="veil__text" id="veil-text"></p>
+                <dl class="veil__stats" id="veil-stats" hidden></dl>
+                <div class="veil__actions" id="veil-actions" hidden>
+                  <button type="button" class="btn btn--ivory" id="veil-new">New game</button>
+                  <button type="button" class="btn btn--ghost" id="veil-reload" hidden>Reload page</button>
+                </div>
+              </div>
             </div>
           </div>
         </div>
-        <div class="status-row">
-          <span id="status-dot" class="dot"></span>
-          <span id="status-text">Loading AI…</span>
-          <span id="aux-stats" class="aux"></span>
-        </div>
+        <p class="play-hint" id="play-hint">Swipe on the board or use the arrow keys.</p>
       </section>
 
-      <footer class="footer">
-        <span>Native macOS&nbsp;+&nbsp;WebAssembly demo</span>
-        <span class="sep" aria-hidden="true">·</span>
-        <span>C++ AI&nbsp;→&nbsp;WASM</span>
-        <span class="sep" aria-hidden="true">·</span>
-        <a id="repo-link" href="https://github.com/tranlynhathao/SwiftUI2048-AI" target="_blank" rel="noopener">GitHub</a>
-      </footer>
+      <div class="bar" aria-hidden="true"><span class="bar__hinge"></span><span class="bar__hinge"></span></div>
+
+      <section class="table table--engine" id="engine" aria-labelledby="engine-title" tabindex="-1">
+        <div class="engine__head">
+          <h2 class="engine__title" id="engine-title">The engine</h2>
+          <p class="engine__state" id="engine-state">Loading the search…</p>
+        </div>
+
+        <div class="actions">
+          <button type="button" class="btn btn--ivory btn--primary" id="play" disabled>
+            <span class="btn__icon" id="play-icon"></span><span id="play-label">Play</span>
+          </button>
+          <button type="button" class="btn btn--ghost" id="step" disabled><span class="btn__icon" data-icon="step"></span>Step</button>
+          <button type="button" class="btn btn--ghost" id="hint" disabled><span class="btn__icon" data-icon="hint"></span>Hint</button>
+          <button type="button" class="btn btn--ghost" id="new"><span class="btn__icon" data-icon="restart"></span>New game</button>
+        </div>
+
+        <div class="read" id="read">
+          <div class="read__head">
+            <h3 class="read__title" id="read-title">Moves, ranked</h3>
+            <p class="read__for" id="read-for">For the position on the board</p>
+          </div>
+          <ol class="points" id="points" aria-labelledby="read-title"></ol>
+          <p class="read__summary" id="read-summary"></p>
+        </div>
+
+        <div class="dials">
+          <fieldset class="dial">
+            <legend class="dial__label">Speed</legend>
+            <div class="dial__options" id="speed"></div>
+          </fieldset>
+          <fieldset class="dial">
+            <legend class="dial__label">Search depth</legend>
+            <div class="dial__options dial__options--cubes" id="depth"></div>
+          </fieldset>
+        </div>
+
+        <details class="settings" id="settings">
+          <summary>Settings</summary>
+          <div class="settings__body">
+            <label class="check"><input type="checkbox" id="opt-analysis" /> <span>Rank the moves while I play</span></label>
+            <label class="check"><input type="checkbox" id="opt-keys" /> <span>Single-key shortcuts <small>Space, S, H, N, + and −</small></span></label>
+            <div class="settings__row">
+              <button type="button" class="btn btn--ghost btn--small" id="reset-best">Reset best score</button>
+              <span class="settings__note" id="reset-note" aria-live="polite"></span>
+            </div>
+          </div>
+        </details>
+
+        <footer class="colophon">
+          <p>Each move is valued by the engine's expected evaluation of the position after it; the percentage is how far a move falls below the best one.</p>
+          <p>Expectimax search written in C++, compiled to WebAssembly, running on your device.</p>
+          <p class="colophon__keys" id="keys-line">Arrows move · Space plays or pauses · S steps · H hints · N starts a new game</p>
+          <p><a href="https://github.com/tranlynhathao/SwiftUI2048-AI" rel="noopener"><span class="btn__icon" data-icon="github"></span>Source on GitHub</a></p>
+        </footer>
+      </section>
     </main>
+
+    <p class="sr-only" id="live" aria-live="polite" aria-atomic="true"></p>
+
+    <svg width="0" height="0" style="position: absolute" aria-hidden="true" focusable="false">
+      <symbol id="cube-mark" viewBox="0 0 40 40">
+        <rect x="2" y="2" width="36" height="36" rx="7" fill="#f3ecdd" stroke="#2b1d14" stroke-width="2" />
+        <rect x="5" y="5" width="30" height="30" rx="5" fill="none" stroke="#2b1d14" stroke-opacity="0.35" stroke-width="1.5" />
+        <text x="20" y="25.5" text-anchor="middle" font-family="'Fraunces Variable', Georgia, serif" font-weight="800" font-size="12" textLength="25" lengthAdjust="spacingAndGlyphs" fill="#2b1d14">2048</text>
+      </symbol>
+    </svg>
 
     <script type="module" src="/src/main.ts"></script>
   </body>

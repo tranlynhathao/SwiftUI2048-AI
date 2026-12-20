@@ -1,6 +1,9 @@
-// Node CLI self-test for the WASM AI boundary. Uses the node-flavored module
-// (build with: npm run build:wasm:node). Exits non-zero on any failure.
+// Node CLI self-test for the WASM AI boundary and the page's tile tracking.
+// Uses the node-flavored module (build with: npm run build:wasm:node) and
+// imports board.ts directly (Node 22.18+ strips TypeScript types). Exits
+// non-zero on any failure.
 import createAI2048Module from "../src/wasm/generated/ai2048.node.mjs";
+import { slideTiles, tilesToGrid } from "../src/game/board.ts";
 
 const SIZE = 4;
 const shift = (row, col) => BigInt(((3 - row) * 4 + (3 - col)) * 4);
@@ -111,10 +114,71 @@ if (mv < -1 || mv > 3) failures.push(`AI move out of range: ${mv}`);
 if (mv >= 0 && m._wasm_is_move_legal(b, mv) === 0) failures.push(`AI returned illegal move ${mv}`);
 const over = encode([[2, 4, 2, 4], [4, 2, 4, 2], [2, 4, 2, 4], [4, 2, 4, 2]]);
 if (m._wasm_ai_best_move(h, over) !== -1) failures.push("AI should return -1 on game over");
+// Analysis getters: legal directions get a score and a depth, illegal ones -1 and 0.
+{
+  const b2 = encode([[2, 4, 8, 16], [0, 0, 0, 0], [0, 0, 0, 0], [0, 0, 0, 0]]);
+  const best = m._wasm_ai_best_move(h, b2);
+  for (const d of DIRS) {
+    const legal = m._wasm_is_move_legal(b2, d) !== 0;
+    const score = m._wasm_ai_last_score(h, d), depth = m._wasm_ai_last_depth(h, d);
+    if (legal && (!(score > 0) || depth < 2)) failures.push(`analysis dir${d}: score ${score} depth ${depth}`);
+    if (!legal && (score !== -1 || depth !== 0)) failures.push(`analysis illegal dir${d}: score ${score} depth ${depth}`);
+  }
+  if (!(m._wasm_ai_last_states(h) > 0)) failures.push("analysis states should be > 0");
+  if (best < 0 || m._wasm_is_move_legal(b2, best) === 0) failures.push(`analysis best ${best}`);
+}
 m._wasm_ai_destroy(h);
+if (m._wasm_count_empty(0n) !== 16) failures.push("count_empty(empty board) should be 16");
+
+// i64 boards come back signed: with a top-left tile of 256+ the raw value is negative.
+// ai2048.ts and game.ts store BigInt.asUintN(64, …); check that this keeps the board.
+{
+  const high = (8n << 60n) | 1n; // 256 at row 0, col 0; a 2 at row 3, col 3
+  const raw = m._wasm_apply_move(high, 3);
+  const unsigned = BigInt.asUintN(64, raw);
+  if (raw >= 0n) failures.push("expected a signed (negative) i64 for a board with 256 top-left");
+  if (!eq(decode(unsigned), decode(raw)) || encode(decode(unsigned)) !== unsigned)
+    failures.push("asUintN(64) does not round-trip a board with a high top nibble");
+  if (BigInt.asUintN(64, BigInt("0x" + unsigned.toString(16))) !== unsigned)
+    failures.push("saved hex of a high board does not restore");
+}
+
+// Tile tracking (board.ts slideTiles) agrees with the engine over random play.
+{
+  let seed = 12345;
+  const rnd = () => ((seed = (seed * 1103515245 + 12345) >>> 0) / 2 ** 32);
+  let nextId = 1;
+  let checked = 0;
+  for (let game = 0; game < 20; game++) {
+    let tiles = [];
+    const spawn = () => {
+      const g = tilesToGrid(tiles);
+      const empty = [];
+      for (let r = 0; r < SIZE; r++) for (let c = 0; c < SIZE; c++) if (!g[r][c]) empty.push([r, c]);
+      if (!empty.length) return;
+      const [r, c] = empty[Math.floor(rnd() * empty.length)];
+      tiles.push({ id: nextId++, value: rnd() < 0.1 ? 4 : 2, row: r, col: c });
+    };
+    spawn(); spawn();
+    for (let step = 0; step < 400; step++) {
+      const enc = encode(tilesToGrid(tiles));
+      const legal = DIRS.filter((d) => m._wasm_is_move_legal(enc, d) !== 0);
+      if (!legal.length) break;
+      const dir = legal[Math.floor(rnd() * legal.length)];
+      const res = slideTiles(tiles, dir, () => nextId++);
+      checked++;
+      if (!eq(tilesToGrid(res.tiles), decode(m._wasm_apply_move(enc, dir)))) { failures.push(`slideTiles grid game${game} step${step}`); break; }
+      if (res.score !== m._wasm_move_score_delta(enc, dir)) { failures.push(`slideTiles score game${game} step${step}`); break; }
+      if (!res.changed) { failures.push(`slideTiles changed flag game${game} step${step}`); break; }
+      tiles = res.tiles;
+      spawn();
+    }
+  }
+  if (checked < 1000) failures.push(`slideTiles checked only ${checked} moves`);
+}
 
 if (failures.length === 0) {
-  console.log(`selftest: PASS (${BOARDS.length} boards × ${DIRS.length} dirs + direction/score/AI checks)`);
+  console.log(`selftest: PASS (${BOARDS.length} boards × ${DIRS.length} dirs, direction/score/AI/analysis checks, tile tracking over random play)`);
   process.exit(0);
 } else {
   console.error(`selftest: FAIL (${failures.length})`);

@@ -1,4 +1,4 @@
-#include "search.hpp"
+#include "engine.hpp"
 #include <chrono>
 #include <cstdlib>
 #include <fstream>
@@ -66,30 +66,20 @@ int main(int argc, char *argv[]) {
     case 'p': detailed = true; break;
     }
   }
-  Search search(depth);
+  Engine engine(depth);
   for (int game = 1; game <= iterations; ++game) {
     std::cout << "Running game " << game << "/" << iterations << '\n';
-    hash.CLear();
+    engine.ClearCache();
     gen4tiles = 0;
     board = AddRandomTile(AddRandomTile(0));
     int moves = 0;
     int maxTile = 0;
     auto start = std::chrono::high_resolution_clock::now();
     for (;;) {
-      int best = rand() % 4;
-      float max = 0;
-      for (int i = 0; i < 4; ++i) {
-        float result = search(board, i);
-        if (result > max) {
-          max = result;
-          best = i;
-        }
-      }
-      board_t newBoard = move(board, best);
-      if (newBoard == board)
+      int best = engine.BestMove(board);
+      if (best < 0)
         break;
-      else
-        board = AddRandomTile(newBoard);
+      board = AddRandomTile(move(board, best));
       ++moves;
       int newMax = MaxRank(board);
       if (newMax > maxTile) {

@@ -66,6 +66,9 @@ class GameMainHostingView: NSHostingView<GameViewWrapper> {
         case 45: // N — New Game
             newGame()
             return
+        case 4: // H — Hint
+            gameLogic.requestHint()
+            return
         case 24, 69: // = / + (and keypad +) — faster
             cycleSpeed(faster: true)
             return
@@ -79,19 +82,18 @@ class GameMainHostingView: NSHostingView<GameViewWrapper> {
         // Arrow keys: manual play. Ignored once the game is over.
         guard !gameLogic.isGameOver else { return }
 
-        withTransaction(Transaction(animation: .spring())) {
-            switch event.keyCode {
-            case 125:
-                self.gameLogic.move(.down)
-            case 123:
-                self.gameLogic.move(.left)
-            case 124:
-                self.gameLogic.move(.right)
-            case 126:
-                self.gameLogic.move(.up)
-            default:
-                super.keyDown(with: event)
-            }
+        // The board sets the timing of its own motion.
+        switch event.keyCode {
+        case 125:
+            gameLogic.playerMove(.down)
+        case 123:
+            gameLogic.playerMove(.left)
+        case 124:
+            gameLogic.playerMove(.right)
+        case 126:
+            gameLogic.playerMove(.up)
+        default:
+            super.keyDown(with: event)
         }
     }
 
@@ -103,9 +105,7 @@ class GameMainHostingView: NSHostingView<GameViewWrapper> {
     }
 
     func newGame() {
-        withTransaction(Transaction(animation: .spring())) {
-            gameLogic.newGame()
-        }
+        gameLogic.newGame()
     }
 
 }

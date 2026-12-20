@@ -7,7 +7,6 @@
 	objects = {
 
 /* Begin PBXBuildFile section */
-		FA132EFA22A94D9400BD9743 /* MainMenu.xib in Resources */ = {isa = PBXBuildFile; fileRef = FA132EF922A94D9400BD9743 /* MainMenu.xib */; };
 		FA3EC97622AE3F9000D43738 /* SwiftUIExtensions.swift in Sources */ = {isa = PBXBuildFile; fileRef = FA3EC97522AE3F9000D43738 /* SwiftUIExtensions.swift */; };
 		FA3EC97722AE402500D43738 /* SwiftUIExtensions.swift in Sources */ = {isa = PBXBuildFile; fileRef = FA3EC97522AE3F9000D43738 /* SwiftUIExtensions.swift */; };
 		FA633E1F22A77D1C00DE6288 /* AppDelegate.swift in Sources */ = {isa = PBXBuildFile; fileRef = FA633E1E22A77D1C00DE6288 /* AppDelegate.swift */; };
@@ -38,6 +37,9 @@
 		0004060E0A0E02070000050A /* AIBridge.cpp in Sources */ = {isa = PBXBuildFile; fileRef = 0E0E0E0B01030608070D0F07 /* AIBridge.cpp */; };
 		0FE57A0100000000000000B1 /* Palette.swift in Sources */ = {isa = PBXBuildFile; fileRef = 0FE57A0100000000000000B0 /* Palette.swift */; };
 		0FE57A0100000000000000B2 /* Palette.swift in Sources */ = {isa = PBXBuildFile; fileRef = 0FE57A0100000000000000B0 /* Palette.swift */; };
+		0A1105A100000000000000C1 /* AIPlayer.swift in Sources */ = {isa = PBXBuildFile; fileRef = 0D010D0B0B0E0A0C0B04090B /* AIPlayer.swift */; };
+		0A1105A100000000000000C2 /* AIBridgeSelfTest.swift in Sources */ = {isa = PBXBuildFile; fileRef = 0AED5E1F00000000000000A2 /* AIBridgeSelfTest.swift */; };
+		0A1105A100000000000000C3 /* AIBridge.cpp in Sources */ = {isa = PBXBuildFile; fileRef = 0E0E0E0B01030608070D0F07 /* AIBridge.cpp */; };
 /* End PBXBuildFile section */
 
 /* Begin PBXCopyFilesBuildPhase section */
@@ -55,7 +57,6 @@
 
 /* Begin PBXFileReference section */
 		FA132EF822A90EFD00BD9743 /* SwiftUI2048.entitlements */ = {isa = PBXFileReference; lastKnownFileType = text.plist.entitlements; path = SwiftUI2048.entitlements; sourceTree = "<group>"; };
-		FA132EF922A94D9400BD9743 /* MainMenu.xib */ = {isa = PBXFileReference; lastKnownFileType = file.xib; path = MainMenu.xib; sourceTree = "<group>"; };
 		FA132EFC22A95F9100BD9743 /* AppKit.framework */ = {isa = PBXFileReference; lastKnownFileType = wrapper.framework; name = AppKit.framework; path = Platforms/MacOSX.platform/Developer/SDKs/MacOSX10.15.sdk/System/Library/Frameworks/AppKit.framework; sourceTree = DEVELOPER_DIR; };
 		FA3EC97522AE3F9000D43738 /* SwiftUIExtensions.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SwiftUIExtensions.swift; sourceTree = "<group>"; };
 		FA633E1B22A77D1C00DE6288 /* 2048.app */ = {isa = PBXFileReference; explicitFileType = wrapper.application; includeInIndex = 0; path = 2048.app; sourceTree = BUILT_PRODUCTS_DIR; };
@@ -272,7 +273,6 @@
 			children = (
 				FA633E2422A77D1D00DE6288 /* Assets.xcassets */,
 				FA633E2922A77D1D00DE6288 /* LaunchScreen.storyboard */,
-				FA132EF922A94D9400BD9743 /* MainMenu.xib */,
 				FA633E2622A77D1D00DE6288 /* Preview Content */,
 			);
 			path = Resources;
@@ -387,7 +387,6 @@
 				FA633E2B22A77D1D00DE6288 /* LaunchScreen.storyboard in Resources */,
 				FA633E2822A77D1D00DE6288 /* Preview Assets.xcassets in Resources */,
 				FA633E2522A77D1D00DE6288 /* Assets.xcassets in Resources */,
-				FA132EFA22A94D9400BD9743 /* MainMenu.xib in Resources */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};
@@ -418,6 +417,9 @@
 				FA633E3722A7928500DE6288 /* BlockMatrix.swift in Sources */,
 				FA633E3B22A79B1200DE6288 /* GameView.swift in Sources */,
 				0FE57A0100000000000000B2 /* Palette.swift in Sources */,
+				0A1105A100000000000000C1 /* AIPlayer.swift in Sources */,
+				0A1105A100000000000000C2 /* AIBridgeSelfTest.swift in Sources */,
+				0A1105A100000000000000C3 /* AIBridge.cpp in Sources */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};
@@ -435,11 +437,11 @@
 				FA8D101022AD0F1F0056756D /* BlockGridView.swift in Sources */,
 				FA8D101122AD0F1F0056756D /* GameView.swift in Sources */,
 				FA8D0FFC22AD0E8E0056756D /* AppDelegate.swift in Sources */,
-
 				0E06080702040505030A0C0A /* AIPlayer.swift in Sources */,
 				0AED5E1F00000000000000A1 /* AIBridgeSelfTest.swift in Sources */,
 				0FE57A0100000000000000B1 /* Palette.swift in Sources */,
-				0004060E0A0E02070000050A /* AIBridge.cpp in Sources */,);
+				0004060E0A0E02070000050A /* AIBridge.cpp in Sources */,
+			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};
 /* End PBXSourcesBuildPhase section */
@@ -514,7 +516,7 @@
 				GCC_WARN_UNINITIALIZED_AUTOS = YES_AGGRESSIVE;
 				GCC_WARN_UNUSED_FUNCTION = YES;
 				GCC_WARN_UNUSED_VARIABLE = YES;
-				IPHONEOS_DEPLOYMENT_TARGET = 13.0;
+				IPHONEOS_DEPLOYMENT_TARGET = 15.0;
 				MTL_ENABLE_DEBUG_INFO = INCLUDE_SOURCE;
 				MTL_FAST_MATH = YES;
 				ONLY_ACTIVE_ARCH = YES;
@@ -568,7 +570,7 @@
 				GCC_WARN_UNINITIALIZED_AUTOS = YES_AGGRESSIVE;
 				GCC_WARN_UNUSED_FUNCTION = YES;
 				GCC_WARN_UNUSED_VARIABLE = YES;
-				IPHONEOS_DEPLOYMENT_TARGET = 13.0;
+				IPHONEOS_DEPLOYMENT_TARGET = 15.0;
 				MTL_ENABLE_DEBUG_INFO = NO;
 				MTL_FAST_MATH = YES;
 				SDKROOT = iphoneos;
@@ -589,7 +591,7 @@
 				DEVELOPMENT_TEAM = "";
 				ENABLE_PREVIEWS = YES;
 				INFOPLIST_FILE = Native/iOS/Config/Info.plist;
-				IPHONEOS_DEPLOYMENT_TARGET = 13.0;
+				IPHONEOS_DEPLOYMENT_TARGET = 15.0;
 				LD_RUNPATH_SEARCH_PATHS = (
 					"$(inherited)",
 					"@executable_path/Frameworks",
@@ -597,6 +599,7 @@
 				PRODUCT_BUNDLE_IDENTIFIER = "haotran.SwiftUI2048-AI";
 				PRODUCT_NAME = "$(TARGET_NAME)";
 				SUPPORTS_MACCATALYST = NO;
+				SWIFT_OBJC_BRIDGING_HEADER = "Native/Shared/AI/SwiftUI2048-Bridging-Header.h";
 				SWIFT_VERSION = 5.0;
 				TARGETED_DEVICE_FAMILY = "1,2";
 			};
@@ -613,7 +616,7 @@
 				DEVELOPMENT_TEAM = "";
 				ENABLE_PREVIEWS = YES;
 				INFOPLIST_FILE = Native/iOS/Config/Info.plist;
-				IPHONEOS_DEPLOYMENT_TARGET = 13.0;
+				IPHONEOS_DEPLOYMENT_TARGET = 15.0;
 				LD_RUNPATH_SEARCH_PATHS = (
 					"$(inherited)",
 					"@executable_path/Frameworks",
@@ -621,6 +624,7 @@
 				PRODUCT_BUNDLE_IDENTIFIER = "haotran.SwiftUI2048-AI";
 				PRODUCT_NAME = "$(TARGET_NAME)";
 				SUPPORTS_MACCATALYST = NO;
+				SWIFT_OBJC_BRIDGING_HEADER = "Native/Shared/AI/SwiftUI2048-Bridging-Header.h";
 				SWIFT_VERSION = 5.0;
 				TARGETED_DEVICE_FAMILY = "1,2";
 			};
@@ -641,7 +645,7 @@
 					"$(inherited)",
 					"@executable_path/../Frameworks",
 				);
-				MACOSX_DEPLOYMENT_TARGET = 10.15;
+				MACOSX_DEPLOYMENT_TARGET = 12.0;
 				PRODUCT_BUNDLE_IDENTIFIER = "haotran.SwiftUI2048-AI-mac";
 				PRODUCT_NAME = "$(TARGET_NAME)";
 				SDKROOT = macosx;
@@ -665,7 +669,7 @@
 					"$(inherited)",
 					"@executable_path/../Frameworks",
 				);
-				MACOSX_DEPLOYMENT_TARGET = 10.15;
+				MACOSX_DEPLOYMENT_TARGET = 12.0;
 				PRODUCT_BUNDLE_IDENTIFIER = "haotran.SwiftUI2048-AI-mac";
 				PRODUCT_NAME = "$(TARGET_NAME)";
 				SDKROOT = macosx;

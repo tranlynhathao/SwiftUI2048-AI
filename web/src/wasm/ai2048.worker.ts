@@ -1,51 +1,51 @@
-// Web Worker that owns the AI handle and runs the (potentially heavy)
-// expectimax search off the main thread. The main thread sends a board + depth
-// and gets back the best move. One request is processed at a time.
-import { Ai2048 } from "./ai2048";
+// Web Worker that owns the AI and runs the search off the main thread. The page
+// sends a board and gets back the move plus the engine's view of each direction.
+// Requests are handled one at a time, in order.
+import { Ai2048, type Analysis } from "./ai2048";
 
-type InMessage =
+export type WorkerIn =
   | { type: "init"; depth: number }
   | { type: "setDepth"; depth: number }
-  | { type: "bestMove"; id: number; board: bigint };
+  | { type: "analyze"; id: number; board: bigint };
 
-type OutMessage =
+export type WorkerOut =
   | { type: "ready" }
-  | { type: "move"; id: number; move: number };
+  | { type: "error"; message: string }
+  | { type: "analysis"; id: number; board: bigint; depth: number; analysis: Analysis };
 
 let ai: Ai2048 | null = null;
 let handle = 0;
 let depth = 1;
 
 const ctx = self as unknown as Worker;
+const post = (m: WorkerOut) => ctx.postMessage(m);
 
-ctx.onmessage = async (e: MessageEvent<InMessage>) => {
+function create(d: number): boolean {
+  if (!ai) return false;
+  if (handle) ai.aiDestroy(handle);
+  depth = d;
+  handle = ai.aiCreate(d);
+  return handle !== 0;
+}
+
+ctx.onmessage = async (e: MessageEvent<WorkerIn>) => {
   const msg = e.data;
-
-  if (msg.type === "init") {
-    ai = await Ai2048.load();
-    depth = msg.depth;
-    handle = ai.aiCreate(depth);
-    post({ type: "ready" });
-    return;
-  }
-
-  if (!ai) return;
-
-  if (msg.type === "setDepth") {
-    if (msg.depth !== depth) {
-      ai.aiDestroy(handle);
-      depth = msg.depth;
-      handle = ai.aiCreate(depth);
+  try {
+    if (msg.type === "init") {
+      ai = await Ai2048.load();
+      if (!create(msg.depth)) throw new Error("not enough memory for the search table");
+      post({ type: "ready" });
+      return;
     }
-    return;
-  }
-
-  if (msg.type === "bestMove") {
-    const move = ai.aiBestMove(handle, msg.board);
-    post({ type: "move", id: msg.id, move });
+    if (!ai) return;
+    if (msg.type === "setDepth") {
+      if (msg.depth !== depth && !create(msg.depth)) throw new Error("not enough memory for the search table");
+      return;
+    }
+    if (msg.type === "analyze") {
+      post({ type: "analysis", id: msg.id, board: msg.board, depth, analysis: ai.aiAnalyze(handle, msg.board) });
+    }
+  } catch (err) {
+    post({ type: "error", message: err instanceof Error ? err.message : String(err) });
   }
 };
-
-function post(m: OutMessage) {
-  ctx.postMessage(m);
-}
