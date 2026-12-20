@@ -2,16 +2,17 @@
 //  WasmBridge.h
 //  SwiftUI2048_AI
 //
-//  C ABI for the WebAssembly build. This is compiled ONLY by Emscripten for
-//  the web demo (web/scripts/build-wasm.sh). It is never added to the Xcode
-//  targets and never linked with AIBridge.cpp, so the global state in the
-//  shared C++ core (search.hpp's `Hash hash;`) lives in exactly one TU here.
+//  C ABI for the WebAssembly build of the engine (web/scripts/build-wasm.sh).
+//  Compiled only by Emscripten; the Xcode targets use AIBridge.h instead.
 //
-//  It reuses the existing, verified C++ AI core unchanged. Direction codes and
-//  board orientation are identical to the native integration:
-//    0 = up, 1 = right, 2 = down, 3 = left
+//  Board and direction contract (same as AIBridge.h):
 //    board = 64-bit, one 4-bit nibble per cell, value = rank (0 empty, n -> 2^n)
-//    canonical cell (row, col) -> nibble index (3 - row) * 4 + (3 - col)
+//    cell (row, col) -> nibble index (3 - row) * 4 + (3 - col)
+//    direction 0 = up, 1 = right, 2 = down, 3 = left
+//
+//  Memory: board functions use only the shared lookup tables (about 2 MB).
+//  The transposition table is allocated when an AI is created, so a module
+//  that never creates one (the page's main thread) stays small.
 //
 
 #ifndef WasmBridge_h
@@ -23,14 +24,19 @@
 extern "C" {
 #endif
 
-// AI instance lifecycle.
+// AI lifecycle. Returns 0 (null) if the table cannot be allocated.
 void *wasm_ai_create(int depth);
 void wasm_ai_destroy(void *handle);
 
-// Best move 0..3 for the given board, or -1 if no move changes the board.
+// Searches the board and returns the best move 0..3, or -1 if no move changes
+// the board. The details of this search stay readable through the getters below
+// until the next call on the same handle.
 int wasm_ai_best_move(void *handle, uint64_t board);
+float wasm_ai_last_score(void *handle, int direction); // -1 if the move was illegal
+int wasm_ai_last_depth(void *handle, int direction);   // 0 if the move was illegal
+double wasm_ai_last_states(void *handle);              // positions evaluated
 
-// Pure board ops (no spawning).
+// Pure board operations (no spawning).
 uint64_t wasm_apply_move(uint64_t board, int direction);
 int wasm_is_move_legal(uint64_t board, int direction);
 int wasm_move_score_delta(uint64_t board, int direction);
@@ -41,7 +47,7 @@ int wasm_count_empty(uint64_t board);
 uint64_t wasm_set_cell(uint64_t board, int row, int col, int rank);
 int wasm_get_cell_rank(uint64_t board, int row, int col);
 
-// Optional: build a starting board with two random tiles from a seed.
+// A starting board with two random tiles, deterministic for a seed.
 uint64_t wasm_new_game_board(uint32_t seed);
 
 #ifdef __cplusplus

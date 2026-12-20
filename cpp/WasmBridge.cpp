@@ -2,12 +2,12 @@
 //  WasmBridge.cpp
 //  SwiftUI2048_AI
 //
-//  WebAssembly C ABI implementation. Reuses the existing C++ AI core
-//  (search.hpp -> board/move/hash/heuristic). Compiled only by Emscripten.
+//  WebAssembly implementation of WasmBridge.h over the shared engine.
 //
 
 #include "WasmBridge.h"
-#include "search.hpp" // pulls in board.hpp, move.hpp, hash.hpp, heuristic.hpp
+#include "engine.hpp"
+#include <new>
 
 #ifdef __EMSCRIPTEN__
 #include <emscripten/emscripten.h>
@@ -15,104 +15,81 @@
 #define EMSCRIPTEN_KEEPALIVE
 #endif
 
+#ifndef WASM_TABLE_BITS
+#define WASM_TABLE_BITS 21 // 2M entries, 32 MB: see cpp/BENCHMARK.md
+#endif
+
 namespace {
 
-// Canonical cell <-> nibble mapping, identical to the Swift/TS side.
 inline int nibbleShift(int row, int col) { return ((3 - row) * 4 + (3 - col)) * 4; }
 
-// Standard-2048 score for one 16-bit row (direction-independent: the set of
-// merges is the same sliding either way). Ranks are nibble values; a merge of
-// two rank-r tiles yields a rank-(r+1) tile worth 2^(r+1) points.
-inline int rowScore(unsigned row) {
-  int tiles[4];
-  int n = 0;
-  for (int i = 0; i < 4; ++i) {
-    int r = (row >> (i * 4)) & 0xf;
-    if (r) tiles[n++] = r;
-  }
-  int score = 0;
-  for (int i = 0; i < n;) {
-    if (i + 1 < n && tiles[i] == tiles[i + 1]) {
-      score += 1 << (tiles[i] + 1);
-      i += 2;
-    } else {
-      ++i;
-    }
-  }
-  return score;
-}
-
 struct WasmAI {
-  Search *search;
-  Move move;
-  explicit WasmAI(int depth) : search(new Search(depth < 1 ? 1 : depth)) { hash.CLear(); }
-  ~WasmAI() { delete search; }
+  Engine engine;
+  Analysis last;
+  explicit WasmAI(int depth) : engine(depth, WASM_TABLE_BITS) {}
 };
+
+inline bool validDir(int d) { return d >= 0 && d <= 3; }
 
 } // namespace
 
 extern "C" {
 
 EMSCRIPTEN_KEEPALIVE
-void *wasm_ai_create(int depth) { return new WasmAI(depth); }
+void *wasm_ai_create(int depth) {
+  WasmAI *ai = new (std::nothrow) WasmAI(depth);
+  if (ai && !ai->engine.ok()) {
+    delete ai;
+    return nullptr;
+  }
+  return ai;
+}
 
 EMSCRIPTEN_KEEPALIVE
-void wasm_ai_destroy(void *handle) {
-  if (handle) delete static_cast<WasmAI *>(handle);
-}
+void wasm_ai_destroy(void *handle) { delete static_cast<WasmAI *>(handle); }
 
 EMSCRIPTEN_KEEPALIVE
 int wasm_ai_best_move(void *handle, uint64_t board) {
   if (!handle) return -1;
   WasmAI *ai = static_cast<WasmAI *>(handle);
-  Search &search = *(ai->search);
-  Move &move = ai->move;
-  board_t b = static_cast<board_t>(board);
+  ai->last = ai->engine.Analyze(static_cast<board_t>(board));
+  return ai->last.best;
+}
 
-  int best = -1;
-  float maxScore = -1.0f;
-  // Search::operator()(board, dir) applies the move itself, so pass the
-  // ORIGINAL board + direction. Pre-check legality so we never return a no-op.
-  for (int dir = 0; dir < 4; ++dir) {
-    if (move(b, dir) != b) {
-      float score = search(b, dir);
-      if (score > maxScore) {
-        maxScore = score;
-        best = dir;
-      }
-    }
-  }
-  return best;
+EMSCRIPTEN_KEEPALIVE
+float wasm_ai_last_score(void *handle, int direction) {
+  if (!handle || !validDir(direction)) return -1.0f;
+  return static_cast<WasmAI *>(handle)->last.score[direction];
+}
+
+EMSCRIPTEN_KEEPALIVE
+int wasm_ai_last_depth(void *handle, int direction) {
+  if (!handle || !validDir(direction)) return 0;
+  return static_cast<WasmAI *>(handle)->last.depth[direction];
+}
+
+EMSCRIPTEN_KEEPALIVE
+double wasm_ai_last_states(void *handle) {
+  if (!handle) return 0;
+  return static_cast<double>(static_cast<WasmAI *>(handle)->last.states);
 }
 
 EMSCRIPTEN_KEEPALIVE
 uint64_t wasm_apply_move(uint64_t board, int direction) {
-  if (direction < 0 || direction > 3) return board;
-  Move move;
-  return static_cast<uint64_t>(move(static_cast<board_t>(board), direction));
+  if (!validDir(direction)) return board;
+  return static_cast<uint64_t>(ApplyMove(static_cast<board_t>(board), direction));
 }
 
 EMSCRIPTEN_KEEPALIVE
 int wasm_is_move_legal(uint64_t board, int direction) {
-  if (direction < 0 || direction > 3) return 0;
-  Move move;
+  if (!validDir(direction)) return 0;
   board_t b = static_cast<board_t>(board);
-  return move(b, direction) != b ? 1 : 0;
+  return ApplyMove(b, direction) != b ? 1 : 0;
 }
 
 EMSCRIPTEN_KEEPALIVE
 int wasm_move_score_delta(uint64_t board, int direction) {
-  if (direction < 0 || direction > 3) return 0;
-  Move move;
-  board_t b = static_cast<board_t>(board);
-  if (move(b, direction) == b) return 0; // no-op -> no score
-  // Up/down score is computed on columns via transpose; left/right on rows.
-  board_t t = (direction == 0 || direction == 2) ? Transpose(b) : b;
-  int score = 0;
-  for (int r = 0; r < 4; ++r) {
-    score += rowScore(static_cast<unsigned>((t >> (r * 16)) & 0xffff));
-  }
-  return score;
+  return MoveScore(static_cast<board_t>(board), direction);
 }
 
 EMSCRIPTEN_KEEPALIVE
@@ -122,9 +99,7 @@ int wasm_max_tile(uint64_t board) {
 }
 
 EMSCRIPTEN_KEEPALIVE
-int wasm_count_empty(uint64_t board) {
-  return CountEmpty(static_cast<board_t>(board));
-}
+int wasm_count_empty(uint64_t board) { return CountEmptyCells(static_cast<board_t>(board)); }
 
 EMSCRIPTEN_KEEPALIVE
 uint64_t wasm_set_cell(uint64_t board, int row, int col, int rank) {
@@ -144,12 +119,11 @@ int wasm_get_cell_rank(uint64_t board, int row, int col) {
 
 EMSCRIPTEN_KEEPALIVE
 uint64_t wasm_new_game_board(uint32_t seed) {
-  // Simple LCG so the optional starting board is deterministic from a seed.
+  // Linear congruential generator, so the board is deterministic for a seed.
   uint32_t s = seed ? seed : 1u;
   auto next = [&s]() { s = s * 1664525u + 1013904223u; return s; };
   board_t b = 0;
   for (int t = 0; t < 2; ++t) {
-    // pick a random empty cell
     int empties[16], n = 0;
     for (int i = 0; i < 16; ++i)
       if (((b >> (i * 4)) & 0xf) == 0) empties[n++] = i;

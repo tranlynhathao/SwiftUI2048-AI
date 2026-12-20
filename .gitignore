@@ -126,3 +126,6 @@ fastlane/screenshots/
 .idea/
 *.orig
 docs/
+
+# Engine benchmark output (scripts/bench_shards.sh)
+bench-results/
