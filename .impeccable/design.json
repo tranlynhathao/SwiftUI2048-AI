@@ -1,0 +1,484 @@
+{
+  "schemaVersion": 2,
+  "generatedAt": "2026-12-20T01:53:00Z",
+  "title": "Design System: 2048 AI",
+  "extensions": {
+    "colorMeta": {
+      "walnut-700": {
+        "role": "neutral",
+        "displayName": "Walnut",
+        "canonical": "#3a281b",
+        "tonalRamp": [
+          "#160700",
+          "#312013",
+          "#4e3b2e",
+          "#6d594b",
+          "#8e7869",
+          "#b0998a",
+          "#d7bfaf",
+          "#ffe9d8"
+        ]
+      },
+      "walnut-800": {
+        "role": "neutral",
+        "displayName": "Dark Walnut",
+        "canonical": "#2b1d14",
+        "tonalRamp": [
+          "#140802",
+          "#2f2017",
+          "#4c3c32",
+          "#6a5a4f",
+          "#8b796e",
+          "#ad9a8f",
+          "#d3c0b4",
+          "#feeade"
+        ]
+      },
+      "walnut-900": {
+        "role": "neutral",
+        "displayName": "Walnut Shadow",
+        "canonical": "#1f150f",
+        "tonalRamp": [
+          "#120904",
+          "#2c211b",
+          "#493d36",
+          "#675b53",
+          "#877a73",
+          "#a99b93",
+          "#cfc1b9",
+          "#faebe2"
+        ]
+      },
+      "felt": {
+        "role": "neutral",
+        "displayName": "Bottle-Green Felt",
+        "canonical": "#2e5445",
+        "tonalRamp": [
+          "#001107",
+          "#032c1f",
+          "#22483a",
+          "#416757",
+          "#608777",
+          "#81a998",
+          "#a6cfbd",
+          "#cffae7"
+        ]
+      },
+      "felt-deep": {
+        "role": "neutral",
+        "displayName": "Deep Felt",
+        "canonical": "#254537",
+        "tonalRamp": [
+          "#001106",
+          "#0a2b1e",
+          "#274739",
+          "#456657",
+          "#648676",
+          "#85a897",
+          "#aacebc",
+          "#d4f9e7"
+        ]
+      },
+      "felt-well": {
+        "role": "neutral",
+        "displayName": "Felt Well",
+        "canonical": "#22402f",
+        "tonalRamp": [
+          "#001104",
+          "#0c2b1b",
+          "#294736",
+          "#476653",
+          "#668673",
+          "#87a893",
+          "#acceb9",
+          "#d5f9e3"
+        ]
+      },
+      "ivory": {
+        "role": "neutral",
+        "displayName": "Ivory",
+        "canonical": "#f3ecdd",
+        "tonalRamp": [
+          "#0f0a03",
+          "#292318",
+          "#453f33",
+          "#635d50",
+          "#837d6f",
+          "#a49e90",
+          "#cac3b5",
+          "#f5eedf"
+        ]
+      },
+      "ivory-2": {
+        "role": "neutral",
+        "displayName": "Aged Ivory",
+        "canonical": "#e9dfc9",
+        "tonalRamp": [
+          "#110a00",
+          "#2b2312",
+          "#473f2d",
+          "#655d4a",
+          "#857c68",
+          "#a79e89",
+          "#cdc3ae",
+          "#f8eed7"
+        ]
+      },
+      "ivory-ink": {
+        "role": "neutral",
+        "displayName": "Ivory Ink",
+        "canonical": "#d8d0bd",
+        "tonalRamp": [
+          "#100a01",
+          "#2a2314",
+          "#463f2f",
+          "#645d4c",
+          "#847d6b",
+          "#a59e8c",
+          "#cbc3b1",
+          "#f6eeda"
+        ]
+      },
+      "ink": {
+        "role": "neutral",
+        "displayName": "Ink",
+        "canonical": "#2b1d14",
+        "tonalRamp": [
+          "#140802",
+          "#2f2017",
+          "#4c3c32",
+          "#6a5a4f",
+          "#8b796e",
+          "#ad9a8f",
+          "#d3c0b4",
+          "#feeade"
+        ]
+      },
+      "oxblood": {
+        "role": "primary",
+        "displayName": "Oxblood",
+        "canonical": "#8e3a2f",
+        "tonalRamp": [
+          "#270000",
+          "#4b0100",
+          "#711f16",
+          "#944034",
+          "#b86053",
+          "#dd8173",
+          "#ffa99b",
+          "#ffd8ca"
+        ]
+      },
+      "oxblood-deep": {
+        "role": "primary",
+        "displayName": "Deep Oxblood",
+        "canonical": "#6b241d",
+        "tonalRamp": [
+          "#270000",
+          "#4a0202",
+          "#6c251e",
+          "#8f443b",
+          "#b26459",
+          "#d7857a",
+          "#ffab9e",
+          "#ffd8cc"
+        ]
+      },
+      "brass": {
+        "role": "secondary",
+        "displayName": "Brass",
+        "canonical": "#c9a24a",
+        "tonalRamp": [
+          "#1c0400",
+          "#3a1c00",
+          "#5b3800",
+          "#7b5700",
+          "#9c7713",
+          "#bf9840",
+          "#e4bf6f",
+          "#ffeba7"
+        ]
+      },
+      "brass-hi": {
+        "role": "secondary",
+        "displayName": "Bright Brass",
+        "canonical": "#e6c878",
+        "tonalRamp": [
+          "#1a0500",
+          "#381e00",
+          "#563b00",
+          "#755a00",
+          "#967a26",
+          "#b89b4b",
+          "#dfc171",
+          "#ffeca7"
+        ]
+      },
+      "room": {
+        "role": "neutral",
+        "displayName": "Room (light)",
+        "canonical": "#e7dfcd",
+        "tonalRamp": [
+          "#100a01",
+          "#292315",
+          "#463f30",
+          "#645d4d",
+          "#847d6c",
+          "#a59e8d",
+          "#cbc3b2",
+          "#f6eedc"
+        ]
+      },
+      "room-dark": {
+        "role": "neutral",
+        "displayName": "Room (dark)",
+        "canonical": "#120d0a",
+        "tonalRamp": [
+          "#0f0a07",
+          "#28231f",
+          "#443e3b",
+          "#635c58",
+          "#837c78",
+          "#a49d98",
+          "#cac2be",
+          "#f5ede8"
+        ]
+      },
+      "ebony": {
+        "role": "neutral",
+        "displayName": "Ebony",
+        "canonical": "#1e1916",
+        "tonalRamp": [
+          "#0f0a08",
+          "#282320",
+          "#443e3b",
+          "#625c59",
+          "#827c78",
+          "#a49d99",
+          "#cac2be",
+          "#f4ede8"
+        ]
+      }
+    },
+    "typographyMeta": {
+      "display": {
+        "displayName": "Display",
+        "purpose": "The wordmark and the tile numerals (tile size scales from the cell)."
+      },
+      "headline": {
+        "displayName": "Headline",
+        "purpose": "The name of each table, such as \"The engine\"."
+      },
+      "title": {
+        "displayName": "Title",
+        "purpose": "Section headings inside a table, in sentence case."
+      },
+      "figure": {
+        "displayName": "Figure",
+        "purpose": "Score, best, moves and top tile."
+      },
+      "body": {
+        "displayName": "Body",
+        "purpose": "Summaries, hints, notes and button text."
+      },
+      "label": {
+        "displayName": "Label",
+        "purpose": "Uppercase captions under figures only."
+      }
+    },
+    "shadows": [
+      {
+        "name": "case",
+        "value": "0 2px 3px rgb(31 21 15 / 0.3), 0 24px 60px -18px rgb(31 21 15 / 0.55)",
+        "purpose": "The case resting on the room; the only large shadow."
+      },
+      {
+        "name": "felt-recess",
+        "value": "inset 0 2px 6px rgb(0 0 0 / 0.45), inset 0 0 0 1px rgb(0 0 0 / 0.25)",
+        "purpose": "Each felt table sitting inside the walnut rim."
+      },
+      {
+        "name": "board-recess",
+        "value": "inset 0 2px 8px rgb(0 0 0 / 0.5), 0 0 0 1px rgb(239 231 214 / 0.14)",
+        "purpose": "The board recessed into the felt."
+      },
+      {
+        "name": "well",
+        "value": "inset 0 2px 5px rgb(0 0 0 / 0.42)",
+        "purpose": "An empty cell."
+      },
+      {
+        "name": "piece",
+        "value": "0 2px 3px rgb(0 0 0 / 0.32), 0 8px 16px -6px rgb(0 0 0 / 0.45)",
+        "purpose": "Tiles resting on the felt."
+      },
+      {
+        "name": "piece-light",
+        "value": "0 2px 4px rgb(0 0 0 / 0.3), 0 6px 12px -6px rgb(0 0 0 / 0.4)",
+        "purpose": "The ivory primary button."
+      }
+    ],
+    "motion": [
+      {
+        "name": "ease-out",
+        "value": "cubic-bezier(0.16, 1, 0.3, 1)",
+        "purpose": "Everything that arrives or settles: slides, tiles set down, points, hint, veil, banner."
+      },
+      {
+        "name": "slide",
+        "value": "170ms / 120ms / 75ms / 0ms",
+        "purpose": "Tile slide by pace: the engine's speed when it plays (slow / normal / fast / turbo), normal when you play. Tiles jump under reduced motion. In the app, a critically damped spring reaching 95% in the same time."
+      },
+      {
+        "name": "press",
+        "value": "140ms",
+        "purpose": "Buttons press in to 97%, chips and cubes to 96%; their colours change on the same clock."
+      },
+      {
+        "name": "state",
+        "value": "180ms",
+        "purpose": "A new tile set down from 106% after the slide; a doubled tile pressed down from 107% at 0.85 × slide; a point's length and ink."
+      },
+      {
+        "name": "surface",
+        "value": "260ms",
+        "purpose": "Hint arrow (8 px inward to its edge), game-over veil (after the last move lands, lines rising 6 px, 50 ms apart), 2048 banner (from the top)."
+      },
+      {
+        "name": "leave",
+        "value": "160ms",
+        "purpose": "The same surfaces going out; exits are faster than entrances."
+      },
+      {
+        "name": "stagger",
+        "value": "40ms",
+        "purpose": "The two tiles of a new deal."
+      },
+      {
+        "name": "lean",
+        "value": "220ms, 5px",
+        "purpose": "The board leans toward a blocked move, at most three times a second and never on a held key; under reduced motion the blocked edge shows once in brass (360 ms)."
+      }
+    ],
+    "breakpoints": [
+      {
+        "name": "open",
+        "value": "landscape and ≥ 560px wide",
+        "purpose": "The case opens and fills one screen; the board is the largest square that fits; the engine scrolls in its half."
+      },
+      {
+        "name": "short",
+        "value": "landscape and ≤ 520px tall",
+        "purpose": "A phone on its side: narrower rim, one-row masthead, no play instructions."
+      },
+      {
+        "name": "fold",
+        "value": "portrait, or < 560px wide",
+        "purpose": "The case folds; the board is bounded by the height so Play, Step, Hint and New game stay in the first screen."
+      },
+      {
+        "name": "read-compact",
+        "value": "read container ≤ 380px",
+        "purpose": "Ranked-move rows narrow their fixed columns so the point keeps its length."
+      }
+    ]
+  },
+  "components": [
+    {
+      "name": "Primary Button",
+      "kind": "button",
+      "refersTo": "button-primary",
+      "description": "Play/Pause: inked ivory; turns brass while the engine plays.",
+      "html": "<button class=\"ds-btn ds-btn-primary\"><svg viewBox=\"0 0 24 24\" width=\"18\" height=\"18\" aria-hidden=\"true\"><path d=\"M7 4.5v15l12-7.5z\" fill=\"currentColor\"/></svg>Play</button> <button class=\"ds-btn ds-btn-primary\" aria-pressed=\"true\">Pause</button>",
+      "css": ".ds-btn{display:inline-flex;align-items:center;gap:8px;min-height:44px;padding:0 16px;border:0;border-radius:999px;font:600 1.05rem 'Archivo Variable','Helvetica Neue',Arial,sans-serif;cursor:pointer;transition:background-color 140ms ease-out,box-shadow 140ms ease-out,translate 80ms ease-out}.ds-btn-primary{min-width:7.2em;background:#f3ecdd;color:#2b1d14;box-shadow:0 2px 4px rgb(0 0 0/.3),0 6px 12px -6px rgb(0 0 0/.4)}.ds-btn-primary:hover{background:#fff8ea}.ds-btn-primary[aria-pressed=true]{background:#c9a24a;color:#1f150f}.ds-btn:active{translate:0 1px}.ds-btn:focus-visible{outline:2px solid #e6c878;outline-offset:3px}"
+    },
+    {
+      "name": "Ghost Button",
+      "kind": "button",
+      "refersTo": "button-ghost",
+      "description": "Step, Hint, New game: an uninked outline on the felt.",
+      "html": "<div style=\"background:#2e5445;padding:16px;display:flex;gap:8px\"><button class=\"ds-btn-ghost\">Step</button><button class=\"ds-btn-ghost\">Hint</button><button class=\"ds-btn-ghost\" disabled>New game</button></div>",
+      "css": ".ds-btn-ghost{min-height:44px;padding:0 16px;border:0;border-radius:999px;background:transparent;color:#f3ecdd;font:600 .95rem 'Archivo Variable','Helvetica Neue',Arial,sans-serif;box-shadow:inset 0 0 0 1.5px rgb(243 236 221/.55);cursor:pointer;transition:background-color 140ms ease-out,box-shadow 140ms ease-out}.ds-btn-ghost:hover{background:rgb(243 236 221/.08);box-shadow:inset 0 0 0 1.5px #f3ecdd}.ds-btn-ghost:focus-visible{outline:2px solid #e6c878;outline-offset:3px}.ds-btn-ghost:disabled{color:rgb(243 236 221/.42);box-shadow:inset 0 0 0 1.5px rgb(243 236 221/.18);cursor:not-allowed}"
+    },
+    {
+      "name": "Speed Chips",
+      "kind": "chip",
+      "refersTo": "chip",
+      "description": "One of four speeds; the selected chip is solid ivory.",
+      "html": "<div style=\"background:#2e5445;padding:16px;display:flex;gap:6px\"><button class=\"ds-chip\">Slow</button><button class=\"ds-chip\" aria-pressed=\"true\">Normal</button><button class=\"ds-chip\">Fast</button><button class=\"ds-chip\">Turbo</button></div>",
+      "css": ".ds-chip{min-height:40px;padding:0 12px;border:0;border-radius:999px;background:transparent;color:#f3ecdd;font:600 .875rem 'Archivo Variable','Helvetica Neue',Arial,sans-serif;box-shadow:inset 0 0 0 1.5px rgb(243 236 221/.4);cursor:pointer;transition:background-color 140ms ease-out,color 140ms ease-out}.ds-chip:hover{box-shadow:inset 0 0 0 1.5px #f3ecdd}.ds-chip[aria-pressed=true]{background:#f3ecdd;color:#2b1d14;box-shadow:0 2px 3px rgb(0 0 0/.3)}.ds-chip:focus-visible{outline:2px solid #e6c878;outline-offset:3px}"
+    },
+    {
+      "name": "Depth Cubes",
+      "kind": "custom",
+      "refersTo": "depth-cube",
+      "description": "Search depth 1 to 3 as small doubling cubes.",
+      "html": "<div style=\"background:#2e5445;padding:16px;display:flex;gap:6px\"><button class=\"ds-cube\" aria-pressed=\"true\">1</button><button class=\"ds-cube\">2</button><button class=\"ds-cube\">3</button></div>",
+      "css": ".ds-cube{width:40px;min-height:40px;border:0;border-radius:8px;background:transparent;color:#f3ecdd;font:800 1.1rem 'Fraunces Variable',Georgia,serif;box-shadow:inset 0 0 0 1.5px rgb(243 236 221/.4);cursor:pointer}.ds-cube:hover{box-shadow:inset 0 0 0 1.5px #f3ecdd}.ds-cube[aria-pressed=true]{background:#f3ecdd;color:#2b1d14;box-shadow:0 2px 3px rgb(0 0 0/.3)}.ds-cube:focus-visible{outline:2px solid #e6c878;outline-offset:3px}"
+    },
+    {
+      "name": "Tiles",
+      "kind": "custom",
+      "refersTo": "tile",
+      "description": "Doubling-cube tiles along the ageing ivory ramp.",
+      "html": "<div class=\"ds-felt\"><span class=\"ds-tile\" style=\"--f:#f3ecdd\">2</span><span class=\"ds-tile\" style=\"--f:#d8b97a\">16</span><span class=\"ds-tile\" style=\"--f:#74482b;--t:#f3ecdd\">256</span><span class=\"ds-tile\" style=\"--f:#8e3a2f;--t:#f3ecdd\">2048</span><span class=\"ds-tile ds-top\" style=\"--f:#1e1916;--t:#e6c878\">8192</span></div>",
+      "css": ".ds-felt{display:flex;gap:10px;padding:14px;background:#254537;border-radius:10px;box-shadow:inset 0 2px 8px rgb(0 0 0/.5)}.ds-tile{display:grid;place-items:center;width:72px;height:72px;border-radius:14%;background:var(--f);color:var(--t,#2b1d14);font:800 26px/1 'Fraunces Variable',Georgia,serif;letter-spacing:-.03em;box-shadow:0 2px 3px rgb(0 0 0/.32),0 8px 16px -6px rgb(0 0 0/.45)}.ds-top{box-shadow:inset 0 0 0 2px rgb(201 162 74/.55),0 2px 3px rgb(0 0 0/.36),0 8px 16px -6px rgb(0 0 0/.5)}"
+    },
+    {
+      "name": "The Read",
+      "kind": "custom",
+      "refersTo": "",
+      "description": "The engine's ranked moves as points on their side; the choice is oxblood with an ivory edge.",
+      "html": "<ol class=\"ds-read\"><li class=\"ds-best\"><span>1</span><span>Up</span><span class=\"ds-pt\" style=\"--len:.94\"></span><span>best</span></li><li><span>2</span><span>Left</span><span class=\"ds-pt\" style=\"--len:.62\"></span><span>−0.10%</span></li><li><span>3</span><span>Right</span><span class=\"ds-pt\" style=\"--len:.55\"></span><span>−0.18%</span></li><li class=\"ds-off\"><span></span><span>Down</span><span></span><span>blocked</span></li></ol>",
+      "css": ".ds-read{list-style:none;margin:0;padding:16px;background:#2e5445;color:#d8d0bd;font:400 .875rem 'Archivo Variable',Arial,sans-serif;width:360px}.ds-read li{display:grid;grid-template-columns:20px 60px 1fr 64px;align-items:center;gap:10px;min-height:40px}.ds-read li>span:first-child{font:700 1rem 'Fraunces Variable',Georgia,serif}.ds-read li>span:last-child{text-align:right}.ds-pt{position:relative;height:18px;transform-origin:left;transform:scaleX(var(--len))}.ds-pt::before{content:'';position:absolute;inset:0;clip-path:polygon(0 0,100% 50%,0 100%);background:#e9dfc9}.ds-best{color:#f3ecdd;font-weight:700}.ds-best .ds-pt{filter:drop-shadow(1.5px 0 0 #f3ecdd) drop-shadow(0 1.5px 0 #f3ecdd) drop-shadow(0 -1.5px 0 #f3ecdd) drop-shadow(-1.5px 0 0 #f3ecdd)}.ds-best .ds-pt::before{background:#8e3a2f}.ds-off{color:rgb(243 236 221/.55)}"
+    }
+  ],
+  "narrative": {
+    "northStar": "The Backgammon Table",
+    "overview": "The game sits on an open backgammon case. A walnut rim surrounds two tables of bottle-green felt joined by a brass-hinged bar. The left table holds the board; the right table holds the engine. Tiles are ivory doubling cubes, because both the game and the cube count in powers of two. The engine's four candidate moves are laid out as points on their side, ranked the way a backgammon bot ranks its moves. Watching the AI and playing by hand get equal weight, so the board and the engine's reasoning share the first view.\n\nThe world is made of a few flat materials: walnut, felt, ivory, brass and one ink. Depth comes from real cast shadows and recessed wells, never from painted texture. There is no wood-grain gradient, no bevel line and no engraved text-shadow. Drawn grain, hinge stripes and tile bevels were tried and removed as imitation material. Oxblood is rare: it marks the engine's chosen move and the tiles of 2048 and above.",
+    "keyCharacteristics": [
+      "Two felt tables in a walnut case, side by side on desktop and folded top-to-bottom on narrow screens.",
+      "Ivory doubling-cube tiles, ageing through honey and walnut to oxblood and then ebony with brass numerals.",
+      "Ranked moves drawn as long ivory triangles, with the chosen one inked oxblood and outlined in ivory.",
+      "Fraunces for every number and heading; Archivo for interface text; tabular lining figures throughout.",
+      "Flat materials, real shadows, no imitation texture."
+    ],
+    "rules": [
+      {
+        "name": "The Doubling Rule",
+        "body": "Oxblood marks only two things: the engine's choice, and a tile that has reached 2048. If something else wants to be red, it is wrong.",
+        "section": "colors"
+      },
+      {
+        "name": "The Ageing Ivory Rule",
+        "body": "Tile colour follows value along one path, from ivory through honey (8 to 64) and walnut (128 to 1024) to oxblood (2048, 4096) and ebony (8192 and up). Never add a hue outside that path.",
+        "section": "colors"
+      },
+      {
+        "name": "The Labels-Under-Figures Rule",
+        "body": "Small uppercase type appears only as the caption of a number. A section heading is a Fraunces title in sentence case, never a small uppercase kicker.",
+        "section": "typography"
+      },
+      {
+        "name": "The Real Material Rule",
+        "body": "Wood, brass and ivory are flat colours that cast or receive shadow. Do not draw grain, knuckles, bevel edges or engraving to suggest them.",
+        "section": "elevation"
+      }
+    ],
+    "dos": [
+      "Do keep oxblood (#8e3a2f) for the engine's choice and for tiles of 2048 and 4096 only.",
+      "Do set every number (score, tile, rank, depth) in Fraunces with tabular lining figures.",
+      "Do keep the board and the read in the same first view on desktop, and the board with Play and Hint first on mobile.",
+      "Do give every control a 44 px target (40 px for chips and cubes), a visible brass focus ring, and a state that is not shown by colour alone.",
+      "Do keep reduced motion gentle rather than empty: under `prefers-reduced-motion` tiles jump, new and doubled tiles fade in, and a blocked move shows its edge in brass instead of leaning.",
+      "Do let the screen's shape choose the layout: landscape opens the case on one screen, portrait folds it with the board and Play in the first view."
+    ],
+    "donts": [
+      "Don't paint wood grain, brass knuckles, bevel edges or engraved text-shadows: the materials are flat colours with real shadows.",
+      "Don't use small uppercase tracked labels as section headings. Headings are Fraunces titles in sentence case.",
+      "Don't bring back the original 2048 beige-and-orange palette, or any hue outside the ageing ivory path.",
+      "Don't quote a timing finer than the browser can measure. Under 1 ms is reported as \"under 1 ms\".",
+      "Don't animate what changes on almost every move (the score, the status) or anything a held key repeats."
+    ]
+  }
+}
