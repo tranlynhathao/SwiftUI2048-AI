@@ -7,111 +7,68 @@
 
 import SwiftUI
 
+/// One cell of the board: an ivory doubling cube, or an empty well in the felt.
 struct BlockView : View {
 
-    fileprivate let colorScheme: [(Color, Color)] = [
-        // 2
-        (Color(red:0.91, green:0.87, blue:0.83, opacity:1.00), Color(red:0.42, green:0.39, blue:0.35, opacity:1.00)),
-        // 4
-        (Color(red:0.90, green:0.86, blue:0.76, opacity:1.00), Color(red:0.42, green:0.39, blue:0.35, opacity:1.00)),
-        // 8
-        (Color(red:0.93, green:0.67, blue:0.46, opacity:1.00), Color.white),
-        // 16
-        (Color(red:0.94, green:0.57, blue:0.38, opacity:1.00), Color.white),
-        // 32
-        (Color(red:0.95, green:0.46, blue:0.33, opacity:1.00), Color.white),
-        // 64
-        (Color(red:0.94, green:0.35, blue:0.23, opacity:1.00), Color.white),
-        // 128
-        (Color(red:0.91, green:0.78, blue:0.43, opacity:1.00), Color.white),
-        // 256
-        (Color(red:0.91, green:0.78, blue:0.37, opacity:1.00), Color.white),
-        // 512
-        (Color(red:0.90, green:0.77, blue:0.31, opacity:1.00), Color.white),
-        // 1024
-        (Color(red:0.91, green:0.75, blue:0.24, opacity:1.00), Color.white),
-        // 2048
-        (Color(red:0.91, green:0.74, blue:0.18, opacity:1.00), Color.white),
-        // 4096
-        (Color(red:0.40, green:0.31, blue:0.52, opacity:1.00), Color.white),
-        // 8192
-        (Color(red:0.34, green:0.27, blue:0.62, opacity:1.00), Color.white),
-        // 16384
-        (Color(red:0.22, green:0.43, blue:0.66, opacity:1.00), Color.white),
-        // 32768
-        (Color(red:0.15, green:0.52, blue:0.62, opacity:1.00), Color.white),
-        // 65536
-        (Color(red:0.13, green:0.54, blue:0.45, opacity:1.00), Color.white),
-    ]
-
+    // A tile's number never changes: a merge makes a new tile (see GameLogic),
+    // so the numeral needs no transition of its own.
     fileprivate let number: Int?
 
-    // This is required to make the Text element be a different
-    // instance every time the block is updated. Otherwise, the
-    // text will be incorrectly rendered.
-    //
-    // TODO: File a bug.
-    fileprivate let textId: String?
+    /// Edge length of the cell, in points.
+    let side: CGFloat
 
-    init(block: IdentifiedBlock) {
+    init(block: IdentifiedBlock, side: CGFloat) {
         self.number = block.number
-        self.textId = "\(block.id):\(block.number)"
+        self.side = side
     }
 
-    fileprivate init() {
+    fileprivate init(side: CGFloat) {
         self.number = nil
-        self.textId = ""
+        self.side = side
     }
 
-    static func blank() -> Self {
-        return self.init()
+    static func blank(side: CGFloat) -> Self {
+        return self.init(side: side)
     }
 
-    fileprivate var numberText: String {
-        guard let number = number else {
-            return ""
-        }
-        return String(number)
-    }
-
-    fileprivate var fontSize: CGFloat {
-        let textLength = numberText.count
-        if textLength < 3 {
-            return 32
-        } else if textLength < 4 {
-            return 18
-        } else {
-            return 12
+    /// Numeral size from the cell, as on the web board.
+    fileprivate func fontSize(for text: String) -> CGFloat {
+        switch text.count {
+        case ...2: return side * 0.44
+        case 3: return side * 0.36
+        case 4: return side * 0.29
+        default: return side * 0.235
         }
     }
 
-    fileprivate var colorPair: (Color, Color) {
-        guard let number = number else {
-            return (Color(red:0.78, green:0.73, blue:0.68, opacity:1.00), Color.black)
-        }
-        // Clamp so very large tiles (the AI can reach 16384+) never crash.
-        let index = max(0, min(Int(log2(Double(number))) - 1, colorScheme.count - 1))
-        return colorScheme[index]
-    }
+    private var corner: CGFloat { side * 0.14 }
 
     // MARK: Body
 
     var body: some View {
-        ZStack {
-            Rectangle()
-                .fill(colorPair.0)
-                .zIndex(1)
-
-            Text(numberText)
-                .font(Font.system(size: fontSize).bold())
-                .foregroundColor(colorPair.1)
-                .id(textId!)
-                // ⚠️ Gotcha: `zIndex` is important for removal transition!!
-                .zIndex(1000)
-                .transition(AnyTransition.opacity.combined(with: .scale))
+        if let number = number {
+            let style = Palette.tile(number)
+            let text = String(number)
+            ZStack {
+                RoundedRectangle(cornerRadius: corner, style: .continuous)
+                    .fill(style.face)
+                    .shadow(color: Color.black.opacity(0.32), radius: 1.5, x: 0, y: 2)
+                    .shadow(color: Color.black.opacity(0.28), radius: 6, x: 0, y: 5)
+                if style.ring {
+                    RoundedRectangle(cornerRadius: corner, style: .continuous)
+                        .strokeBorder(Palette.brass.opacity(0.55), lineWidth: 2)
+                }
+                Text(text)
+                    .font(Typeface.serif(fontSize(for: text), .heavy))
+                    .foregroundColor(style.numeral)
+                    .lineLimit(1)
+                    .minimumScaleFactor(0.5)
+                    .padding(.horizontal, side * 0.06)
+            }
+        } else {
+            RoundedRectangle(cornerRadius: corner, style: .continuous)
+                .fill(Palette.feltWell)
         }
-        .clipped()
-        .cornerRadius(6)
     }
 
 }
@@ -123,12 +80,16 @@ struct BlockView_Previews : PreviewProvider {
 
     static var previews: some View {
         Group {
-            ForEach((1...11).map { Int(pow(2, Double($0))) }, id: \.self) { i in
-                BlockView(block: IdentifiedBlock(id: 0, number: i))
+            ForEach((1...14).map { Int(pow(2, Double($0))) }, id: \.self) { i in
+                BlockView(block: IdentifiedBlock(id: 0, number: i), side: 90)
+                    .frame(width: 90, height: 90)
+                    .padding(8)
+                    .background(Palette.feltDeep)
                     .previewLayout(.sizeThatFits)
             }
 
-            BlockView.blank()
+            BlockView.blank(side: 90)
+                .frame(width: 90, height: 90)
                 .previewLayout(.sizeThatFits)
         }
     }

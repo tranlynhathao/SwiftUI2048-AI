@@ -5,8 +5,8 @@
 //  Swift wrapper for the C++ AI, reached through the C bridge declared in
 //  cpp/AIBridge.h and exposed to Swift via SwiftUI2048-Bridging-Header.h.
 //
-//  The C functions (AI_Init, AI_Release, AI_GetBestMove, AI_ApplyMove,
-//  AI_IsMoveLegal) are imported automatically from the bridging header.
+//  The C functions (AI_Init, AI_Release, AI_Analyze, AI_ApplyMove,
+//  AI_IsMoveLegal, ...) are imported automatically from the bridging header.
 //  Do NOT redeclare them here.
 //
 
@@ -82,27 +82,38 @@ enum AIBoard {
     }
 }
 
+/// What one search found: the move it picked and how it valued each direction.
+struct AIAnalysis: Equatable {
+    /// The move the engine picks, or nil when no move changes the board.
+    let best: GameLogic.Direction?
+    /// Expected heuristic value per legal direction (higher is better).
+    let scores: [GameLogic.Direction: Float]
+    /// Search depth reached per legal direction.
+    let depths: [GameLogic.Direction: Int]
+    /// Positions evaluated.
+    let states: Int64
+    /// Wall time of the search.
+    let milliseconds: Double
+    /// The board that was searched (engine encoding).
+    let board: UInt64
+
+    /// Directions ranked best first, legal ones only.
+    var ranked: [(direction: GameLogic.Direction, score: Float)] {
+        scores.sorted { $0.value > $1.value }.map { ($0.key, $0.value) }
+    }
+
+    /// Value of a direction relative to the best one, 0...1, for bars.
+    func share(of direction: GameLogic.Direction) -> Double {
+        guard let s = scores[direction], let top = scores.values.max(), top > 0 else { return 0 }
+        return Double(max(0, s) / top)
+    }
+}
+
+/// Owns one C++ engine. Not thread-safe: call it from one serial queue.
 final class AIPlayer {
 
     private var aiInstance: UnsafeMutableRawPointer?
-    private let searchDepth: Int
-
-    /// Direction codes as defined by the C++ engine and AIBridge.h.
-    enum Direction: Int {
-        case up = 0
-        case right = 1
-        case down = 2
-        case left = 3
-
-        func toGameLogicDirection() -> GameLogic.Direction {
-            switch self {
-            case .up: return .up
-            case .right: return .right
-            case .down: return .down
-            case .left: return .left
-            }
-        }
-    }
+    let searchDepth: Int
 
     init(depth: Int = 1) {
         self.searchDepth = max(1, depth)
@@ -116,17 +127,33 @@ final class AIPlayer {
         }
     }
 
-    /// Compute the best move for the current board, or nil if no move changes
-    /// the board (game over). Safe against a null handle and a -1 result.
-    func bestMove(forMatrix matrix: BlockMatrix<IdentifiedBlock>) -> GameLogic.Direction? {
+    /// False when the engine could not allocate its search table.
+    var isAvailable: Bool { aiInstance != nil }
+
+    /// Searches the board and reports every direction's value.
+    func analyze(board: UInt64) -> AIAnalysis? {
         guard let ai = aiInstance else { return nil }
+        var out = AI_Analysis()
+        let start = DispatchTime.now().uptimeNanoseconds
+        let move = Int(AI_Analyze(ai, board, &out))
+        let ms = Double(DispatchTime.now().uptimeNanoseconds - start) / 1_000_000
 
-        let board = AIBoard.encode(matrix: matrix)
-        let moveInt = Int(AI_GetBestMove(ai, board))
-
-        guard moveInt >= 0, moveInt <= 3, let dir = Direction(rawValue: moveInt) else {
-            return nil
+        let rawScores = [out.scores.0, out.scores.1, out.scores.2, out.scores.3]
+        let rawDepths = [out.depths.0, out.depths.1, out.depths.2, out.depths.3]
+        var scores: [GameLogic.Direction: Float] = [:]
+        var depths: [GameLogic.Direction: Int] = [:]
+        for code in 0..<4 where rawDepths[code] > 0 {
+            let dir = GameLogic.Direction(aiCode: code)
+            scores[dir] = rawScores[code]
+            depths[dir] = Int(rawDepths[code])
         }
-        return dir.toGameLogicDirection()
+        let best = (0...3).contains(move) ? GameLogic.Direction(aiCode: move) : nil
+        return AIAnalysis(best: best, scores: scores, depths: depths,
+                          states: out.states, milliseconds: ms, board: board)
+    }
+
+    /// Best move for the current board, or nil if no move changes it.
+    func bestMove(forMatrix matrix: BlockMatrix<IdentifiedBlock>) -> GameLogic.Direction? {
+        analyze(board: AIBoard.encode(matrix: matrix))?.best
     }
 }

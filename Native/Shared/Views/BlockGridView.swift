@@ -4,64 +4,24 @@
 //
 //  Created by Trần Lý Nhật Hào on 12/5/25.
 //
+//  Motion, as on the web board: cubes slide to their cells; the two cubes of
+//  a merge meet in one cell and the doubled cube is pressed down over them;
+//  the new cube is set down once the slide has landed. With Reduce Motion the
+//  cubes jump and only the new and doubled cubes fade in.
+//
 
 import SwiftUI
 
-struct AnchoredScale : ViewModifier {
+/// Scales a cube about its own centre. Each cube's view fills the board (it is
+/// placed with `position`), so a plain `scaleEffect` would scale about the
+/// board's centre instead.
+private struct AnchoredScale: ViewModifier {
 
-    let scaleFactor: CGFloat
+    let scale: CGFloat
     let anchor: UnitPoint
 
-    func body(content: Self.Content) -> some View {
-        content.scaleEffect(scaleFactor, anchor: anchor)
-    }
-
-}
-
-struct BlurEffect : ViewModifier {
-
-    let blurRaduis: CGFloat
-
-    func body(content: Self.Content) -> some View {
-        content.blur(radius: blurRaduis)
-    }
-
-}
-
-struct MergedViewModifier<M1, M2> : ViewModifier where M1: ViewModifier, M2: ViewModifier {
-
-    let m1: M1
-    let m2: M2
-
-    init(first: M1, second: M2) {
-        m1 = first
-        m2 = second
-    }
-
-    func body(content: Self.Content) -> some View {
-        content.modifier(m1).modifier(m2)
-    }
-
-}
-
-extension AnyTransition {
-
-    static func blockGenerated(from: Edge, position: CGPoint, `in`: CGRect) -> AnyTransition {
-        let anchor = UnitPoint(x: position.x / `in`.width, y: position.y / `in`.height)
-
-        return .asymmetric(
-            insertion: AnyTransition.opacity.combined(with: .move(edge: from)),
-            removal: AnyTransition.opacity.combined(with: .modifier(
-                active: MergedViewModifier(
-                    first: AnchoredScale(scaleFactor: 0.8, anchor: anchor),
-                    second: BlurEffect(blurRaduis: 20)
-                ),
-                identity: MergedViewModifier(
-                    first: AnchoredScale(scaleFactor: 1, anchor: anchor),
-                    second: BlurEffect(blurRaduis: 0)
-                )
-            ))
-        )
+    func body(content: Content) -> some View {
+        content.scaleEffect(scale, anchor: anchor)
     }
 
 }
@@ -71,69 +31,159 @@ struct BlockGridView : View {
     typealias SupportingMatrix = BlockMatrix<IdentifiedBlock>
 
     let matrix: Self.SupportingMatrix
-    let blockEnterEdge: Edge
+    /// Tiles taken up by the last move's merges, at the cell they merged into.
+    var absorbed: [IndexedBlock<IdentifiedBlock>] = []
+    /// Seconds a cube takes to slide one move; 0 draws each position without motion.
+    var slide: TimeInterval = GameLogic.AISpeed.normal.slide
+    /// True while the board holds a fresh deal: its cubes come in one after another.
+    var dealing = false
+    /// Edge length of the whole board, in points.
+    var side: CGFloat = 320
 
-    func createBlock(_ block: IdentifiedBlock?,
-                     at index: IndexedBlock<IdentifiedBlock>.Index) -> some View {
-        let blockView: BlockView
-        if let block = block {
-            blockView = BlockView(block: block)
-        } else {
-            blockView = BlockView.blank()
-        }
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
-        // TODO: Still need refactor, these hard-coded values sucks!!
-        let blockSize: CGFloat = 65
-        let spacing: CGFloat = 12
+    private enum Motion { case slide(TimeInterval), fade, none }
 
-        let position = CGPoint(
+    private var motion: Motion {
+        if slide <= 0 { return .none }
+        return reduceMotion ? .fade : .slide(slide)
+    }
+
+    /// The board's ease-out (`--ease-out` on the web).
+    private static func easeOut(_ duration: TimeInterval) -> Animation {
+        .timingCurve(0.16, 1, 0.3, 1, duration: duration)
+    }
+
+    /// A critically damped spring that covers 95 % of the way in `slide`
+    /// seconds; unlike a curve it keeps its speed when the next move retargets it.
+    private var slideAnimation: Animation? {
+        guard case .slide(let s) = motion else { return nil }
+        return .spring(response: s / 0.755, dampingFraction: 1)
+    }
+
+    private var spacing: CGFloat { max(6, side * 0.03) }
+    private var blockSize: CGFloat { (side - 5 * spacing) / 4 }
+
+    private func center(_ index: IndexedBlock<IdentifiedBlock>.Index) -> CGPoint {
+        CGPoint(
             x: CGFloat(index.0) * (blockSize + spacing) + blockSize / 2 + spacing,
             y: CGFloat(index.1) * (blockSize + spacing) + blockSize / 2 + spacing
         )
-
-        return blockView
-            .frame(width: 65, height: 65, alignment: .center)
-            .position(x: position.x, y: position.y)
-            .transition(.blockGenerated(
-                from: self.blockEnterEdge,
-                position: CGPoint(x: position.x, y: position.y),
-                in: CGRect(x: 0, y: 0, width: 320, height: 320)
-            ))
     }
 
-    // FIXME: This is existed as a workaround for a Swift compiler bug.
-    func zIndex(_ block: IdentifiedBlock?) -> Double {
-        if block == nil {
-            return 1
+    // MARK: Cubes
+
+    private struct Placed: Identifiable {
+        let block: IdentifiedBlock
+        let index: IndexedBlock<IdentifiedBlock>.Index
+        /// Taken up by a merge: drawn under the doubled cube until it goes.
+        let taken: Bool
+        /// Order in a fresh deal.
+        let order: Int
+        var id: Int { block.id }
+    }
+
+    /// The cubes on the board, then the ones the last merges took up. Ids never
+    /// repeat: a doubled cube is a new tile, and taken tiles leave the matrix.
+    private var placed: [Placed] {
+        let live = matrix.flatten.enumerated().map {
+            Placed(block: $0.element.item, index: $0.element.index, taken: false, order: $0.offset)
         }
-        return 1000
+        let gone = absorbed.map {
+            Placed(block: $0.item, index: $0.index, taken: true, order: 0)
+        }
+        return live + gone
+    }
+
+    private var mergeCells: Set<Int> {
+        Set(absorbed.map { $0.index.0 * 4 + $0.index.1 })
+    }
+
+    /// How a cube arrives: a new cube is set down after the slide, a doubled
+    /// cube is pressed down just before its two halves stop.
+    private func entrance(merged: Bool, order: Int, anchor: UnitPoint) -> AnyTransition {
+        switch motion {
+        case .none:
+            return .identity
+        case .fade:
+            return AnyTransition.opacity.animation(.easeOut(duration: 0.18))
+        case .slide(let s):
+            let lift: CGFloat = merged ? 1.07 : 1.06
+            let delay = dealing ? Double(order) * 0.04 : (merged ? s * 0.85 : s)
+            return AnyTransition.opacity
+                .combined(with: .modifier(active: AnchoredScale(scale: lift, anchor: anchor),
+                                          identity: AnchoredScale(scale: 1, anchor: anchor)))
+                .animation(Self.easeOut(0.18).delay(delay))
+        }
+    }
+
+    /// Cubes leave only for a new game, faster than they came. A taken cube
+    /// is hidden under its doubled cube, so it goes at once.
+    private func exit(taken: Bool) -> AnyTransition {
+        if taken { return AnyTransition.identity.animation(nil) }
+        if case .none = motion { return .identity }
+        return AnyTransition.opacity.animation(.easeOut(duration: 0.16))
+    }
+
+    private func cube(_ p: Placed) -> some View {
+        let position = center(p.index)
+        let anchor = UnitPoint(x: position.x / side, y: position.y / side)
+        let merged = !p.taken && mergeCells.contains(p.index.0 * 4 + p.index.1)
+        return BlockView(block: p.block, side: blockSize)
+            .frame(width: blockSize, height: blockSize, alignment: .center)
+            .position(x: position.x, y: position.y)
+            .zIndex(p.taken ? 500 : 1000)
+            .transition(.asymmetric(insertion: entrance(merged: merged, order: p.order, anchor: anchor),
+                                    removal: exit(taken: p.taken)))
+    }
+
+    private func well(at index: IndexedBlock<IdentifiedBlock>.Index) -> some View {
+        let position = center(index)
+        return BlockView.blank(side: blockSize)
+            .frame(width: blockSize, height: blockSize, alignment: .center)
+            .position(x: position.x, y: position.y)
+    }
+
+    /// Changes whenever a tile appears, moves or merges; drives the slide.
+    private var layoutKey: [Int] {
+        matrix.flatten.map { $0.item.id &* 64 &+ $0.index.0 &* 8 &+ $0.index.1 }
+    }
+
+    private func cellLabel(col: Int, row: Int) -> String {
+        if let block = matrix[(col, row)] {
+            return "Row \(row + 1), column \(col + 1): \(block.number)"
+        }
+        return "Row \(row + 1), column \(col + 1): empty"
     }
 
     var body: some View {
         ZStack {
-            // Background grid blocks:
+            // Empty wells, which also carry the cell labels for VoiceOver:
             ForEach(0..<4) { x in
                 ForEach(0..<4) { y in
-                    self.createBlock(nil, at: (x, y))
+                    self.well(at: (x, y))
+                        .accessibilityElement()
+                        .accessibilityLabel(cellLabel(col: x, row: y))
                 }
             }
             .zIndex(1)
 
-            // Number blocks:
-            ForEach(self.matrix.flatten, id: \.item.id) {
-                self.createBlock($0.item, at: $0.index)
-            }
-            .zIndex(1000)
-            .animation(.interactiveSpring(response: 0.4, dampingFraction: 0.8))
+            // Cubes:
+            ForEach(placed) { self.cube($0) }
+                .accessibilityHidden(true)
+                .animation(slideAnimation, value: layoutKey)
         }
-        .frame(width: 320, height: 320, alignment: .center)
+        .frame(width: side, height: side, alignment: .center)
         .background(
-            Rectangle()
-                .fill(Color(red:0.72, green:0.66, blue:0.63, opacity:1.00))
+            RoundedRectangle(cornerRadius: 10, style: .continuous)
+                .fill(Palette.feltDeep)
         )
-        .clipped()
-        .cornerRadius(6)
-        .drawingGroup(opaque: false, colorMode: .linear)
+        .overlay(
+            RoundedRectangle(cornerRadius: 10, style: .continuous)
+                .strokeBorder(Palette.feltLine, lineWidth: 1)
+        )
+        .accessibilityElement(children: .contain)
+        .accessibilityLabel("Board")
     }
 
 }
@@ -155,7 +205,9 @@ struct BlockGridView_Previews : PreviewProvider {
     }
 
     static var previews: some View {
-        BlockGridView(matrix: matrix, blockEnterEdge: .top)
+        BlockGridView(matrix: matrix, side: 400)
+            .padding()
+            .background(Palette.felt)
             .previewLayout(.sizeThatFits)
     }
 

@@ -11,11 +11,31 @@ import Combine
 
 final class GameLogic : ObservableObject {
 
-    enum Direction {
+    enum Direction: CaseIterable {
         case left
         case right
         case up
         case down
+
+        /// Inverse of `aiCode`.
+        init(aiCode: Int) {
+            switch aiCode {
+            case 0: self = .up
+            case 1: self = .right
+            case 2: self = .down
+            default: self = .left
+            }
+        }
+
+        /// Spoken name, for VoiceOver and labels.
+        var name: String {
+            switch self {
+            case .up: return "Up"
+            case .right: return "Right"
+            case .down: return "Down"
+            case .left: return "Left"
+            }
+        }
 
         /// Direction code understood by the C++ AI / AIBridge (0=up,1=right,2=down,3=left).
         var aiCode: Int {
@@ -48,6 +68,16 @@ final class GameLogic : ObservableObject {
             case .normal: return 0.2
             case .fast: return 0.08
             case .turbo: return 0.0
+            }
+        }
+        /// How long a cube takes to slide one move at this pace, in seconds
+        /// (as on the web board); Turbo draws each position without motion.
+        var slide: TimeInterval {
+            switch self {
+            case .slow: return 0.17
+            case .normal: return 0.12
+            case .fast: return 0.075
+            case .turbo: return 0
             }
         }
         var label: String {
@@ -98,7 +128,28 @@ final class GameLogic : ObservableObject {
     /// The most recent move chosen by the AI (nil for manual moves / fresh game).
     @Published fileprivate(set) var lastAIDirection: Direction?
 
+    /// Tiles taken up by the last move's merges, at the cell they merged into.
+    /// The board draws them sliding in under the merged tile, then they go.
+    @Published private(set) var absorbed: [IndexedBlock<IdentifiedBlock>] = []
+    private var absorbedGeneration = 0
+
+    /// True when the engine made the last move; its pace then sets the slide.
+    private(set) var movedByAI = false
+
+    /// Slide time of the last move: the engine's pace, or Normal for the player's.
+    var slideDuration: TimeInterval {
+        movedByAI ? aiSpeed.slide : AISpeed.normal.slide
+    }
+
+    /// Bumped when a player's move is refused because nothing would slide;
+    /// the board leans toward `refusedDirection`.
+    @Published private(set) var refusedSerial = 0
+    private(set) var refusedDirection: Direction = .up
+    private var refusedAt = Date.distantPast
+
     private let bestScoreKey = "com.swiftui2048.bestScore"
+    private let speedKey = "com.swiftui2048.aiSpeed"
+    private let depthKey = "com.swiftui2048.aiDepth"
     private(set) var gameStartDate = Date()
     private(set) var gameEndDate: Date?
 
@@ -126,6 +177,7 @@ final class GameLogic : ObservableObject {
     @Published var aiSpeed: AISpeed = .normal {
         didSet {
             aiMoveDelay = aiSpeed.delay
+            UserDefaults.standard.set(aiSpeed.rawValue, forKey: speedKey)
             objectWillChange.send(self)
         }
     }
@@ -134,9 +186,8 @@ final class GameLogic : ObservableObject {
     @Published var aiDepth: Int = 1 {
         didSet {
             guard aiDepth != oldValue else { return }
-#if os(macOS)
+            UserDefaults.standard.set(aiDepth, forKey: depthKey)
             rebuildAI()
-#endif
             objectWillChange.send(self)
         }
     }
@@ -161,18 +212,44 @@ final class GameLogic : ObservableObject {
     /// Delay between AI moves (seconds), derived from `aiSpeed`.
     private(set) var aiMoveDelay: TimeInterval = AISpeed.normal.delay
 
-#if os(macOS)
-    // The C++ AI bridge is only wired into the macOS target. Other targets
-    // compile without the bridge.
-    private var aiPlayer: AIPlayer? = AIPlayer(depth: 1)
+    /// The engine's view of the current position, when it has been searched.
+    /// Shown by the analysis panel; also the source of a hint in manual play.
+    @Published private(set) var analysis: AIAnalysis?
+    /// Direction suggested by the last hint, cleared by the next move.
+    @Published private(set) var hintDirection: Direction?
+    /// False when the engine could not allocate its search table.
+    private(set) var isAIAvailable = true
+    /// Set by Hint while a search for this position is still running.
+    private var hintRequested = false
+
+    /// The current position in the engine's encoding.
+    var currentBoard: UInt64 { AIBoard.encode(matrix: _blockMatrix) }
+
+    /// True when `direction` would change the board.
+    func isLegal(_ direction: Direction) -> Bool {
+        !isGameOver && AI_IsMoveLegal(currentBoard, Int32(direction.aiCode)) != 0
+    }
+
+    private var aiPlayer: AIPlayer?
     /// Background queue so the (potentially slow) C++ search never blocks the UI.
     private let aiQueue = DispatchQueue(label: "com.swiftui2048.ai", qos: .userInitiated)
     /// True when a delayed step is already queued (prevents double scheduling).
     private var aiStepPending = false
-#endif
+    /// Bumped by every move and new game; a search result for an older
+    /// position is discarded instead of being played on the new one.
+    private var positionGeneration = 0
 
     init() {
-        bestScore = UserDefaults.standard.integer(forKey: bestScoreKey)
+        let defaults = UserDefaults.standard
+        bestScore = defaults.integer(forKey: bestScoreKey)
+        if let raw = defaults.string(forKey: speedKey), let speed = AISpeed(rawValue: raw) {
+            aiSpeed = speed
+            aiMoveDelay = speed.delay
+        }
+        let depth = defaults.integer(forKey: depthKey)
+        if (1...3).contains(depth) { aiDepth = depth }
+        aiPlayer = AIPlayer(depth: aiDepth)
+        isAIAvailable = aiPlayer?.isAvailable ?? false
         newGame()
     }
 
@@ -186,12 +263,17 @@ final class GameLogic : ObservableObject {
         isAIModeEnabled = false
 
         _blockMatrix = BlockMatrixType()
+        absorbed = []
+        movedByAI = false
         resetLastGestureDirection()
         score = 0
         moveCount = 0
         isGameOver = false
         hasWon = false
         lastAIDirection = nil
+        analysis = nil
+        hintDirection = nil
+        positionGeneration += 1
         gameStartDate = Date()
         gameEndDate = nil
         generateNewBlocks(count: 2) // Start with 2 blocks
@@ -201,6 +283,8 @@ final class GameLogic : ObservableObject {
 
         if wasAIEnabled {
             isAIModeEnabled = true
+        } else {
+            rankPosition()
         }
     }
 
@@ -249,6 +333,7 @@ final class GameLogic : ObservableObject {
         // Snapshot before mutating so we can detect a real change robustly.
         let before = valueGrid()
         var gainedScore = 0
+        var taken = [IndexedBlock<IdentifiedBlock>]()
 
         let axis = direction == .left || direction == .right
         for row in 0..<4 {
@@ -260,7 +345,15 @@ final class GameLogic : ObservableObject {
                 }
             }
 
-            gainedScore += merge(blocks: &compactRow, reverse: direction == .down || direction == .right)
+            var lineTaken = [(IdentifiedBlock, Int)]()
+            gainedScore += merge(blocks: &compactRow, reverse: direction == .down || direction == .right,
+                                 absorbed: &lineTaken)
+            // Where each absorbed tile ends up: the merged tile's cell in this line.
+            let offset = (direction == .left || direction == .up) ? 0 : 4 - compactRow.count
+            for (block, slot) in lineTaken {
+                let pos = slot + offset
+                taken.append(IndexedBlock(index: axis ? (pos, row) : (row, pos), item: block))
+            }
 
             var newRow = [IdentifiedBlock?]()
             compactRow.forEach { newRow.append($0) }
@@ -281,6 +374,15 @@ final class GameLogic : ObservableObject {
 
         let moved = valueGrid() != before
         if moved {
+            if slideDuration > 0 {
+                absorbed = taken
+                clearAbsorbedSoon()
+            } else if !absorbed.isEmpty {
+                absorbed = []
+            }
+            positionGeneration += 1
+            hintDirection = nil
+            hintRequested = false
             score += gainedScore
             moveCount += 1
             if score > bestScore {
@@ -299,35 +401,52 @@ final class GameLogic : ObservableObject {
     }
 
     /// Slide+merge one line. Returns the score gained (sum of merged tile values).
+    /// Each tile taken up by a merge is added to `absorbed` with the slot, in the
+    /// merged line, of the tile it merged into.
     @discardableResult
-    fileprivate func merge(blocks: inout [IdentifiedBlock], reverse: Bool) -> Int {
+    fileprivate func merge(blocks: inout [IdentifiedBlock], reverse: Bool,
+                           absorbed: inout [(IdentifiedBlock, Int)]) -> Int {
         if reverse {
             blocks = blocks.reversed()
         }
 
         var gained = 0
-        blocks = blocks
-            .map { (false, $0) }
-            .reduce([(Bool, IdentifiedBlock)]()) { acc, item in
-                if acc.last?.0 == false && acc.last?.1.number == item.1.number {
-                    var accPrefix = Array(acc.dropLast())
-                    var mergedBlock = item.1
-                    mergedBlock.number *= 2
-                    gained += mergedBlock.number
-                    accPrefix.append((true, mergedBlock))
-                    return accPrefix
-                } else {
-                    var accTmp = acc
-                    accTmp.append((false, item.1))
-                    return accTmp
-                }
+        var out = [(merged: Bool, block: IdentifiedBlock)]()
+        var taken = [(IdentifiedBlock, Int)]()
+        for item in blocks {
+            if let last = out.last, !last.merged, last.block.number == item.number {
+                // Both tiles are taken up and slide into the cell; the doubled
+                // tile is a new one, set down over them once they meet.
+                let under = out.removeLast().block
+                let mergedBlock = IdentifiedBlock(id: newGlobalID, number: item.number * 2)
+                gained += mergedBlock.number
+                taken.append((under, out.count))
+                taken.append((item, out.count))
+                out.append((true, mergedBlock))
+            } else {
+                out.append((false, item))
             }
-            .map { $0.1 }
+        }
+        blocks = out.map { $0.block }
 
         if reverse {
             blocks = blocks.reversed()
+            taken = taken.map { ($0.0, blocks.count - 1 - $0.1) }
         }
+        absorbed.append(contentsOf: taken)
         return gained
+    }
+
+    /// The absorbed tiles are hidden under their merged tile once it has landed;
+    /// drop them after the slowest slide and its press.
+    private func clearAbsorbedSoon() {
+        absorbedGeneration += 1
+        let generation = absorbedGeneration
+        DispatchQueue.main.asyncAfter(deadline: .now() + 0.4) { [weak self] in
+            guard let self = self, generation == self.absorbedGeneration, !self.absorbed.isEmpty else { return }
+            self.absorbed = []
+            self.objectWillChange.send(self)
+        }
     }
 
     @discardableResult fileprivate func generateNewBlocks(count: Int = 1) -> Bool {
@@ -418,10 +537,8 @@ final class GameLogic : ObservableObject {
     // MARK: - AI control
 
     private func startAIPlaying() {
-#if os(macOS)
-        guard aiPlayer != nil, !isGameOver else { return }
+        guard aiPlayer?.isAvailable == true, !isGameOver else { return }
         scheduleNextAIStep()
-#endif
     }
 
     private func stopAIPlaying() {
@@ -433,16 +550,57 @@ final class GameLogic : ObservableObject {
     /// Perform a single AI move on demand (used by the "Step" control). Works
     /// whether the AI loop is running or paused; it never overlaps a search.
     func stepAI() {
-#if os(macOS)
-        computeAndApply()
-#endif
+        search(apply: true)
     }
 
-#if os(macOS)
+    /// A move made by the player (keys, swipe or the move list). It takes over
+    /// from the AI, then ranks the new position for the analysis panel.
+    /// A move that would change nothing is refused: the board leans toward it,
+    /// at most about three times a second and never for a held key.
+    func playerMove(_ direction: Direction, held: Bool = false) {
+        if isAIModeEnabled { isAIModeEnabled = false }
+        movedByAI = false
+        if !isGameOver && !isLegal(direction) {
+            let now = Date()
+            if !held && now.timeIntervalSince(refusedAt) >= 0.34 {
+                refusedAt = now
+                refusedDirection = direction
+                refusedSerial += 1
+                objectWillChange.send(self)
+            }
+            rankPosition()
+            return
+        }
+        move(direction)
+        rankPosition()
+    }
+
+    /// Ask the engine for its move without playing it (manual play).
+    func requestHint() {
+        if let a = analysis, a.board == currentBoard {
+            hintDirection = a.best
+            objectWillChange.send(self)
+            return
+        }
+        hintRequested = true
+        search(apply: false)
+    }
+
+    /// Searches the current position for the analysis panel when the AI is not
+    /// playing. If a search is already running, its completion calls this again.
+    private func rankPosition() {
+        guard !isAIModeEnabled, !isGameOver, analysis?.board != currentBoard else { return }
+        search(apply: false)
+    }
+
     private func rebuildAI() {
         // Safe even if a search is in flight: the in-flight closure retains the
-        // old AIPlayer instance until it completes.
+        // old AIPlayer instance until it completes, and its result is dropped.
         aiPlayer = AIPlayer(depth: aiDepth)
+        isAIAvailable = aiPlayer?.isAvailable ?? false
+        positionGeneration += 1
+        analysis = nil
+        rankPosition()
     }
 
     /// Schedule the next AI step after the configured delay.
@@ -453,44 +611,68 @@ final class GameLogic : ObservableObject {
             guard let self = self else { return }
             self.aiStepPending = false
             guard self.isAIModeEnabled else { return }
-            self.computeAndApply()
+            self.search(apply: true)
         }
     }
 
-    /// Run the search off the main thread, then apply on the main thread.
-    /// The isAIThinking guard guarantees a single search at a time.
-    private func computeAndApply() {
-        guard let ai = aiPlayer, !isAIThinking, !isGameOver else { return }
+    /// Run the search off the main thread, then use the result on the main
+    /// thread: play it (`apply`), or keep it as the analysis (and the hint, if
+    /// one was asked for). One search at a time.
+    private func search(apply: Bool) {
+        guard let ai = aiPlayer, ai.isAvailable, !isAIThinking, !isGameOver else { return }
+
+        // The position was already searched for the move list: play that result.
+        if apply, let known = analysis, known.board == currentBoard, let direction = known.best {
+            lastAIDirection = direction
+            movedByAI = true
+            move(direction)
+            if isAIModeEnabled && !isGameOver { scheduleNextAIStep() }
+            objectWillChange.send(self)
+            return
+        }
 
         isAIThinking = true
         objectWillChange.send(self)
-        // BlockMatrix is a value type; this copy is a safe cross-thread snapshot.
-        let snapshot = _blockMatrix!
+        let board = AIBoard.encode(matrix: _blockMatrix)
+        let generation = positionGeneration
 
         aiQueue.async { [weak self] in
-            let direction = ai.bestMove(forMatrix: snapshot)
+            let result = ai.analyze(board: board)
             DispatchQueue.main.async {
                 guard let self = self else { return }
                 self.isAIThinking = false
+                defer {
+                    // Keep the loop going while the AI is on and the game is live;
+                    // otherwise make sure the position on the board gets ranked.
+                    if self.isAIModeEnabled && !self.isGameOver {
+                        self.scheduleNextAIStep()
+                    } else {
+                        self.rankPosition()
+                    }
+                    self.objectWillChange.send(self)
+                }
 
-                if let direction = direction {
-                    self.lastAIDirection = direction
-                    self.move(direction)
-                } else {
+                // The position changed while the engine searched (a manual
+                // move, a new game or a depth change): drop the stale result.
+                guard generation == self.positionGeneration, let result = result else { return }
+                self.analysis = result
+
+                guard let direction = result.best else {
                     // No legal move: game over.
                     self.isGameOver = true
                     self.gameEndDate = Date()
                     self.isAIModeEnabled = false
+                    return
                 }
-
-                // Continue the loop as long as the AI is enabled and the game
-                // is live — regardless of whether this was an auto or manual step.
-                if self.isAIModeEnabled && !self.isGameOver {
-                    self.scheduleNextAIStep()
+                if apply {
+                    self.lastAIDirection = direction
+                    self.movedByAI = true
+                    self.move(direction)
+                } else if self.hintRequested {
+                    self.hintRequested = false
+                    self.hintDirection = direction
                 }
-                self.objectWillChange.send(self)
             }
         }
     }
-#endif
 }

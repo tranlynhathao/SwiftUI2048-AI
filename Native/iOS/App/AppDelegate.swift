@@ -32,9 +32,7 @@ class AppDelegate: UIResponder, UIApplicationDelegate {
     }
 
     @objc func newGame(_ sender: AnyObject?) {
-        withTransaction(Transaction(animation: .spring())) {
-            gameLogic.newGame()
-        }
+        gameLogic.newGame()
     }
 
     override func buildMenu(with builder: UIMenuBuilder) {
@@ -57,23 +55,19 @@ class AppDelegate: UIResponder, UIApplicationDelegate {
             return
         }
 
-        withTransaction(Transaction(animation: .spring())) {
-            switch key.keyCode {
-            case .keyboardDownArrow:
-                self.gameLogic.move(.down)
-                return
-            case .keyboardLeftArrow:
-                self.gameLogic.move(.left)
-                return
-            case .keyboardRightArrow:
-                self.gameLogic.move(.right)
-                return
-            case .keyboardUpArrow:
-                self.gameLogic.move(.up)
-                return
-            default:
-                return
-            }
+        // A move by hand, as on the Mac: it takes over from the engine, and the
+        // board sets the timing of its own motion.
+        switch key.keyCode {
+        case .keyboardDownArrow:
+            gameLogic.playerMove(.down)
+        case .keyboardLeftArrow:
+            gameLogic.playerMove(.left)
+        case .keyboardRightArrow:
+            gameLogic.playerMove(.right)
+        case .keyboardUpArrow:
+            gameLogic.playerMove(.up)
+        default:
+            return
         }
     }
 #endif
