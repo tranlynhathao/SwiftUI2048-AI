@@ -8,6 +8,8 @@ import {
 } from "./board";
 
 const BEST_KEY = "2048ai.best";
+/** Where earlier versions of the page kept the best score; read until this page saves its own. */
+const OLD_BEST_KEY = "swiftui2048ai.best";
 const SAVE_KEY = "2048ai.game.v1";
 
 export type Player = "you" | "ai";
@@ -48,7 +50,7 @@ export class Game {
   private segmentStart = performance.now();
 
   constructor(private readonly wasm: Ai2048) {
-    this.best = Number(localStorage.getItem(BEST_KEY) ?? "0") || 0;
+    this.best = Number(localStorage.getItem(BEST_KEY) ?? localStorage.getItem(OLD_BEST_KEY) ?? "0") || 0;
     if (!this.restore()) this.newGame();
   }
 
