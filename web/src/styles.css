@@ -1,154 +1,1286 @@
+/* 2048 AI: an open backgammon case. Walnut rim, bottle-green felt, ivory
+   doubling-cube tiles, inlaid points for the engine's ranked moves.
+   Oxblood is spent only on the engine's choice and the 2048-and-up tiles. */
+
 :root {
-  --bg: #faf8f0;
-  --panel: #7f7064; /* white text on it: 4.77:1 */
-  --board-bg: #b8a99c;
-  --cell-empty: #cdc1b4;
-  --title: #776e65;
-  --subtitle: #6f665d; /* on --bg: 5.29:1 */
-  --accent: #2272a8; /* white on it 5.2:1, on --bg 4.89:1 */
-  --neutral: #6e665e; /* white on it: 5.64:1 */
-  --warn: #c84d4d;
-  --win: #edc22e;
-  --text-on-dark: #f9f6f2;
-  --radius: 10px;
-  --gap: 10px;
+  color-scheme: light dark;
+
+  /* Materials */
+  --walnut-900: #1f150f;
+  --walnut-800: #2b1d14;
+  --walnut-700: #3a281b;
+  --walnut-600: #4a3426;
+  --walnut-500: #5d4130;
+  --felt: #2e5445;
+  --felt-deep: #254537;
+  --felt-well: #22402f;
+  --felt-line: rgb(239 231 214 / 0.14);
+  --ivory: #f3ecdd;
+  --ivory-2: #e9dfc9;
+  --ivory-dim: #d9cfb8;
+  --ivory-ink: #d8d0bd; /* secondary text: 5.5:1 on the light-theme felt */
+  --ink: #2b1d14;
+  --oxblood: #8e3a2f;
+  --oxblood-deep: #6b241d;
+  --brass: #c9a24a;
+  --brass-hi: #e6c878;
+  --brass-lo: #8f6f2a;
+
+  /* Room around the case */
+  --room: #e7dfcd;
+  --room-glow: rgb(255 255 255 / 0.22);
+  --room-ink: #3a281b;
+
+  /* Type */
+  --serif: "Fraunces Variable", "Iowan Old Style", Georgia, serif;
+  --sans: "Archivo Variable", "Helvetica Neue", Arial, sans-serif;
+
+  /* Geometry */
+  --rim: clamp(10px, 1.6vw, 22px);
+  --gap: clamp(6px, 1.4vw, 12px);
+  --radius-tile: 14%;
+
+  /* Motion: one curve and five lengths (DESIGN.md, Motion). */
+  --ease-out: cubic-bezier(0.16, 1, 0.3, 1);
+  --slide: 120ms; /* tile travel; main.ts sets it per pace */
+  --t-press: 140ms; /* press feedback */
+  --t-state: 180ms; /* a value or a cube changing in place */
+  --t-surface: 260ms; /* a surface arriving: veil, banner */
+  --t-leave: 160ms; /* anything leaving goes faster than it came */
+
+  font-family: var(--sans);
+  font-feature-settings: "tnum" 1, "lnum" 1;
+  color: var(--ivory);
+  background: var(--room);
+  -webkit-text-size-adjust: 100%;
 }
 
-* { box-sizing: border-box; margin: 0; padding: 0; }
+@media (prefers-color-scheme: dark) {
+  :root {
+    --room: #120d0a;
+    --room-glow: rgb(201 162 74 / 0.06);
+    --room-ink: #d9cfb8;
+    --felt: #29493c;
+    --felt-deep: #213d31;
+    --felt-well: #1d382b;
+    --ivory: #ece4d3;
+  }
+}
 
-html, body {
-  background: var(--bg);
-  color: var(--title);
-  font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Inter, Roboto, Helvetica, Arial, sans-serif;
-  -webkit-font-smoothing: antialiased;
+*,
+*::before,
+*::after {
+  box-sizing: border-box;
+}
+
+[hidden] {
+  display: none !important;
+}
+
+html,
+body {
+  margin: 0;
   min-height: 100%;
 }
 
-.app {
-  max-width: 480px;
-  margin: 0 auto;
-  padding: 24px 18px 32px;
+body {
+  --pad: clamp(8px, 2.4vw, 32px);
+  min-height: 100dvh;
+  display: grid;
+  place-items: center;
+  padding: var(--pad);
+  /* clear the notch and the home indicator in either orientation */
+  padding-inline: max(var(--pad), env(safe-area-inset-left)) max(var(--pad), env(safe-area-inset-right));
+  padding-bottom: max(var(--pad), env(safe-area-inset-bottom));
+  background:
+    radial-gradient(120% 80% at 50% 0%, var(--room-glow), transparent 60%),
+    var(--room);
+  line-height: 1.45;
+}
+
+::selection {
+  background: var(--brass);
+  color: var(--walnut-900);
+}
+
+:focus-visible {
+  outline: 2px solid var(--brass-hi);
+  outline-offset: 3px;
+  border-radius: 6px;
+}
+
+a {
+  color: var(--ivory);
+  text-decoration-color: rgb(230 200 120 / 0.6);
+  text-underline-offset: 0.2em;
+  text-decoration-thickness: 1px;
+}
+a:hover {
+  text-decoration-color: var(--brass-hi);
+}
+
+.sr-only {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+}
+
+.skip {
+  position: absolute;
+  left: 12px;
+  top: -60px;
+  z-index: 10;
+  padding: 10px 14px;
+  border-radius: 8px;
+  background: var(--ivory);
+  color: var(--ink);
+  font-weight: 600;
+}
+.skip:focus {
+  top: 12px;
+}
+
+/* ------------------------------------------------------------------ the case */
+
+.case {
+  --case-w: min(1240px, 100%);
+  width: var(--case-w);
+  display: grid;
+  grid-template-columns: minmax(0, 1.25fr) clamp(18px, 2vw, 30px) minmax(0, 1fr);
+  padding: var(--rim);
+  border-radius: clamp(14px, 2vw, 26px);
+  background: var(--walnut-700);
+  box-shadow:
+    0 2px 3px rgb(31 21 15 / 0.3),
+    0 24px 60px -18px rgb(31 21 15 / 0.55);
+}
+
+.table {
+  position: relative;
+  min-width: 0;
+  padding: clamp(14px, 2.2vw, 28px);
+  border-radius: clamp(6px, 1vw, 12px);
+  background:
+    var(--felt);
+  box-shadow:
+    inset 0 2px 6px rgb(0 0 0 / 0.45),
+    inset 0 0 0 1px rgb(0 0 0 / 0.25);
+}
+
+/* The bar: walnut strip with two brass hinges. */
+.bar {
   display: flex;
   flex-direction: column;
-  gap: 16px;
+  justify-content: space-around;
+  align-items: center;
+  background: var(--walnut-800);
+}
+.bar__hinge {
+  width: 56%;
+  height: clamp(44px, 9%, 84px);
+  border-radius: 3px;
+  background: var(--brass);
+  box-shadow: 0 1px 2px rgb(0 0 0 / 0.5);
 }
 
-/* Header */
-.header .title-row { display: flex; align-items: center; gap: 12px; }
-.header h1 { font-size: 40px; font-weight: 800; letter-spacing: -1px; }
-.header h1 .accent { color: var(--accent); }
-.subtitle { color: var(--subtitle); font-size: 13px; font-weight: 500; margin-top: 2px; }
+/* --------------------------------------------------------------- masthead */
 
-.badge {
-  font-size: 11px; font-weight: 700; color: #4a3f1c; /* on --win: see below */
-  background: var(--win); padding: 4px 9px; border-radius: 999px;
-  letter-spacing: .2px;
+.masthead {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-end;
+  justify-content: space-between;
+  gap: 10px 24px;
+  margin-bottom: clamp(12px, 2vw, 22px);
 }
-.badge.hidden { display: none; }
 
-/* Score cards */
-.scores { display: grid; grid-template-columns: repeat(4, 1fr); gap: var(--gap); }
-.score-card {
-  background: var(--panel); border-radius: var(--radius);
-  padding: 10px 6px; text-align: center; display: flex; flex-direction: column; gap: 3px;
+.wordmark {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  margin: 0;
+  font-family: var(--serif);
+  font-optical-sizing: auto;
+  font-weight: 800;
+  font-size: clamp(1.9rem, 1.2rem + 2.2vw, 3rem);
+  line-height: 1;
+  letter-spacing: -0.02em;
+  color: var(--ivory);
 }
-.score-card .label { font-size: 10px; font-weight: 700; letter-spacing: .6px; color: #fff; text-transform: uppercase; }
-.score-card .value { font-size: 20px; font-weight: 800; color: #fff; line-height: 1.1; }
-/* white on the yellow --win is 1.7:1; this dark brown is 6.1:1 */
-.score-card.win .label, .score-card.win .value { color: #4a3f1c; }
-.score-card.win { background: var(--win); }
+.wordmark em {
+  font-style: normal;
+  font-weight: 500;
+  color: var(--brass-hi);
+}
+.wordmark__cube {
+  width: 1.15em;
+  height: 1.15em;
+  flex: none;
+  filter: drop-shadow(0 2px 2px rgb(0 0 0 / 0.35));
+}
 
-/* Board */
-.board-wrap { position: relative; width: 100%; aspect-ratio: 1 / 1; }
+.tally {
+  display: flex;
+  gap: clamp(14px, 2.4vw, 28px);
+  margin: 0;
+}
+.tally__item {
+  display: flex;
+  flex-direction: column-reverse;
+  min-width: 0;
+}
+.tally dt {
+  font-size: 0.75rem;
+  font-weight: 600;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  color: var(--ivory-ink);
+}
+.tally dd {
+  margin: 0;
+  font-family: var(--serif);
+  font-weight: 700;
+  font-size: clamp(1.15rem, 0.9rem + 0.9vw, 1.6rem);
+  line-height: 1.1;
+  font-variant-numeric: tabular-nums lining-nums;
+}
+
+/* ------------------------------------------------------------------ board */
+
+.felt--board {
+  position: relative;
+}
+
 .board {
-  position: absolute; inset: 0;
-  background: var(--board-bg);
-  border-radius: 14px;
+  --n: 4;
+  position: relative;
+  width: min(100%, calc(100dvh - 300px), 620px);
+  aspect-ratio: 1;
+  margin-inline: auto;
   padding: var(--gap);
+  border-radius: 10px;
+  background: var(--felt-deep);
+  box-shadow:
+    inset 0 2px 8px rgb(0 0 0 / 0.5),
+    0 0 0 1px var(--felt-line);
+  touch-action: none;
+  user-select: none;
+  -webkit-user-select: none;
+  container-type: inline-size;
+}
+
+.board__wells,
+.board__tiles {
+  position: absolute;
+  inset: var(--gap);
+}
+.board__wells {
   display: grid;
   grid-template-rows: repeat(4, 1fr);
   gap: var(--gap);
 }
-.board-row { display: grid; grid-template-columns: repeat(4, 1fr); gap: var(--gap); min-height: 0; }
-.cell {
-  border-radius: 8px;
-  background: var(--cell-empty);
-  display: flex; align-items: center; justify-content: center;
+.board__row {
+  display: grid;
+  grid-template-columns: repeat(4, 1fr);
+  gap: var(--gap);
+}
+.well {
+  border-radius: var(--radius-tile);
+  background: var(--felt-well);
+  box-shadow: inset 0 2px 5px rgb(0 0 0 / 0.42);
+}
+
+/* Tiles: ivory cubes that age toward walnut, then oxblood, then ebony. */
+.tile {
+  --cell: calc((100cqi - 3 * var(--gap)) / 4);
+  --face: var(--ivory);
+  --tink: var(--ink);
+  position: absolute;
+  left: 0;
+  top: 0;
+  width: var(--cell);
+  height: var(--cell);
+  display: grid;
+  place-items: center;
+  border-radius: var(--radius-tile);
+  background: var(--face);
+  color: var(--tink);
+  box-shadow:
+    0 2px 3px rgb(0 0 0 / 0.32),
+    0 8px 16px -6px rgb(0 0 0 / 0.45);
+  font-family: var(--serif);
+  font-optical-sizing: auto;
   font-weight: 800;
-  font-size: clamp(18px, 7vw, 34px);
-  color: var(--title);
-  transition: background-color .12s ease, color .12s ease;
+  font-size: calc(var(--cell) * 0.44);
+  letter-spacing: -0.03em;
+  line-height: 1;
+  font-variant-numeric: lining-nums;
+  /* translate, not transform, so the scale in the keyframes stays centred on the tile */
+  translate: calc(var(--c) * (var(--cell) + var(--gap))) calc(var(--r) * (var(--cell) + var(--gap)));
+  /* A transition, not keyframes: a move made mid-slide retargets from where the cube is. */
+  transition: translate var(--slide) var(--ease-out);
+  will-change: translate;
 }
-.cell.filled { animation: pop .14s ease; }
-@keyframes pop { 0% { transform: scale(.86); } 60% { transform: scale(1.04); } 100% { transform: scale(1); } }
+/* The shadow of a cube held above the felt; only its opacity animates. */
+.tile::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  border-radius: inherit;
+  box-shadow: 0 12px 22px -4px rgb(0 0 0 / 0.42);
+  opacity: 0;
+  pointer-events: none;
+}
+.tile[data-digits="3"] { font-size: calc(var(--cell) * 0.36); }
+.tile[data-digits="4"] { font-size: calc(var(--cell) * 0.29); letter-spacing: -0.04em; }
+.tile[data-digits="5"] { font-size: calc(var(--cell) * 0.235); letter-spacing: -0.04em; }
 
-/* Tile colors */
-.t2    { background:#eee4da; color:#776e65; }
-.t4    { background:#ede0c8; color:#776e65; }
-.t8    { background:#f2b179; color:#f9f6f2; }
-.t16   { background:#f59563; color:#f9f6f2; }
-.t32   { background:#f67c5f; color:#f9f6f2; }
-.t64   { background:#f65e3b; color:#f9f6f2; }
-.t128  { background:#edcf72; color:#f9f6f2; font-size: clamp(16px,6vw,28px); }
-.t256  { background:#edcc61; color:#f9f6f2; font-size: clamp(16px,6vw,28px); }
-.t512  { background:#edc850; color:#f9f6f2; font-size: clamp(16px,6vw,28px); }
-.t1024 { background:#edc53f; color:#f9f6f2; font-size: clamp(13px,5vw,22px); }
-.t2048 { background:#edc22e; color:#f9f6f2; font-size: clamp(13px,5vw,22px); }
-.t4096 { background:#6b4fa0; color:#f9f6f2; font-size: clamp(13px,5vw,22px); }
-.t8192 { background:#57459e; color:#f9f6f2; font-size: clamp(13px,5vw,22px); }
-.t16384,.t32768,.t65536 { background:#226ca8; color:#f9f6f2; font-size: clamp(11px,4vw,18px); }
+.tile[data-v="4"] { --face: #ece1c8; }
+.tile[data-v="8"] { --face: #e3cfa3; }
+.tile[data-v="16"] { --face: #d8b97a; }
+.tile[data-v="32"] { --face: #cb9f58; }
+.tile[data-v="64"] { --face: #b98240; }
+.tile[data-v="128"],
+.tile[data-v="256"],
+.tile[data-v="512"],
+.tile[data-v="1024"] {
+  --tink: var(--ivory);
+ 
+}
+.tile[data-v="128"] { --face: #8c5d36; }
+.tile[data-v="256"] { --face: #74482b; }
+.tile[data-v="512"] { --face: #5c3822; }
+.tile[data-v="1024"] { --face: #43281a; --tink: var(--brass-hi); }
+.tile[data-v="2048"],
+.tile[data-v="4096"] {
+  --face: var(--oxblood);
+  --tink: var(--ivory);
+ 
+}
+.tile[data-v="4096"] { --face: var(--oxblood-deep); }
+.tile[data-v="8192"],
+.tile[data-v="16384"],
+.tile[data-v="32768"],
+.tile[data-v="65536"] {
+  --face: #1e1916;
+  --tink: var(--brass-hi);
+ 
+  box-shadow:
+    inset 0 0 0 2px rgb(201 162 74 / 0.55),
+    0 2px 3px rgb(0 0 0 / 0.36),
+    0 8px 16px -6px rgb(0 0 0 / 0.5);
+}
 
-/* Overlay */
-.overlay { position: absolute; inset: 0; display: flex; align-items: center; justify-content: center; background: rgba(40,36,32,.55); border-radius: 14px; }
-.overlay.hidden { display: none; }
-.overlay-card { background: var(--panel); border-radius: 14px; padding: 22px 26px; text-align: center; box-shadow: 0 12px 40px rgba(0,0,0,.3); min-width: 220px; }
-.overlay-card h2 { color: #fff; font-size: 24px; margin-bottom: 12px; }
-.overlay-card dl { display: grid; grid-template-columns: 1fr auto; gap: 5px 18px; margin-bottom: 16px; }
-.overlay-card dt { color: #fff; font-size: 13px; text-align: left; }
-.overlay-card dd { color: #fff; font-size: 13px; font-weight: 700; text-align: right; }
+/*
+ * The one authored moment: a cube is set down on the felt. It arrives a little
+ * large, as if held above the table, with the wide shadow of a lifted cube, and
+ * settles once the slide has finished. Merges are the doubling: the new cube
+ * shows itself over the two that met and presses once.
+ * Each is a new element, so keyframes never restart on a live tile.
+ */
+/* --enter staggers the cubes of a new game; a spawned cube waits for the slide. */
+.tile--new {
+  animation: set-down var(--t-state) var(--ease-out) var(--enter, var(--slide)) both;
+}
+.tile--new::after {
+  animation: lifted var(--t-state) var(--ease-out) var(--enter, var(--slide)) both;
+}
+.tile--merged {
+  z-index: 2;
+  animation: doubled var(--t-state) var(--ease-out) calc(var(--slide) * 0.85) both;
+}
+.tile--absorbed {
+  z-index: 1;
+}
+/* See BoardView: a change of board size moves cubes without a slide. */
+.board--resizing .tile {
+  transition: none;
+}
 
-/* Controls */
-.controls { display: flex; flex-direction: column; gap: 12px; }
-.control-row { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }
+@keyframes set-down {
+  from {
+    opacity: 0;
+    scale: 1.07;
+  }
+}
+@keyframes lifted {
+  0%,
+  35% {
+    opacity: 1;
+  }
+}
+@keyframes doubled {
+  from {
+    opacity: 0;
+  }
+  35% {
+    opacity: 1;
+    scale: 1.07;
+  }
+}
+
+/* A blocked move: the board leans a few pixels toward the direction. */
+.board--nudge {
+  animation: nudge 220ms var(--ease-out);
+}
+.board[data-nudge="0"] { --nx: 0px; --ny: -5px; }
+.board[data-nudge="1"] { --nx: 5px; --ny: 0px; }
+.board[data-nudge="2"] { --nx: 0px; --ny: 5px; }
+.board[data-nudge="3"] { --nx: -5px; --ny: 0px; }
+@keyframes nudge {
+  40% {
+    translate: var(--nx) var(--ny);
+  }
+}
+/* With reduced motion the board stays still and the blocked edge shows once in brass. */
+.board::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  border-radius: inherit;
+  pointer-events: none;
+  opacity: 0;
+}
+.board[data-nudge="0"]::after { box-shadow: inset 0 3px 0 var(--brass); }
+.board[data-nudge="1"]::after { box-shadow: inset -3px 0 0 var(--brass); }
+.board[data-nudge="2"]::after { box-shadow: inset 0 -3px 0 var(--brass); }
+.board[data-nudge="3"]::after { box-shadow: inset 3px 0 0 var(--brass); }
+@keyframes edge-shown {
+  30% {
+    opacity: 1;
+  }
+}
+
+/* Hint: a brass arrow over the edge the engine would move toward. */
+.board__hint {
+  position: absolute;
+  inset: 0;
+  display: grid;
+  pointer-events: none;
+  opacity: 0;
+  /* It arrives travelling toward its edge, so the arrow says where before it is read,
+     and leaves the way it came. */
+  translate: var(--hx, 0) var(--hy, 0);
+  transition:
+    opacity var(--t-leave) var(--ease-out),
+    translate var(--t-leave) var(--ease-out);
+}
+.board__hint[data-on="true"] {
+  opacity: 1;
+  translate: 0 0;
+  transition-duration: var(--t-surface);
+}
+.board__hint[data-dir="0"] { --hy: 8px; }
+.board__hint[data-dir="1"] { --hx: -8px; }
+.board__hint[data-dir="2"] { --hy: -8px; }
+.board__hint[data-dir="3"] { --hx: 8px; }
+.board__hint .board__hint-arrow {
+  width: 15cqi;
+  height: 15cqi;
+  color: var(--walnut-900);
+  background: var(--brass);
+  border-radius: 50%;
+  padding: 3.2cqi;
+  box-shadow: 0 0 0 3px rgb(243 236 221 / 0.85), 0 8px 18px rgb(0 0 0 / 0.45);
+  stroke-width: 2.6;
+}
+.board__hint[data-dir="0"] { place-items: start center; }
+.board__hint[data-dir="1"] { place-items: center end; }
+.board__hint[data-dir="2"] { place-items: end center; }
+.board__hint[data-dir="3"] { place-items: center start; }
+.board__hint .board__hint-arrow { margin: -1.5cqi; }
+
+/* Veil: loading, game over and errors, laid over the felt. */
+.board__veil {
+  position: absolute;
+  inset: 0;
+  display: grid;
+  place-items: center;
+  padding: 8%;
+  border-radius: 10px;
+  background: rgb(31 21 15 / 0.72);
+  backdrop-filter: blur(2px) saturate(0.8);
+  opacity: 0;
+  visibility: hidden;
+  transition:
+    opacity var(--t-leave) var(--ease-out),
+    visibility 0s linear var(--t-leave);
+}
+.board[data-loading="true"] .board__veil,
+.board[data-veil="over"] .board__veil,
+.board[data-veil="error"] .board__veil {
+  opacity: 1;
+  visibility: visible;
+  transition: opacity var(--t-surface) var(--ease-out);
+}
+.veil__card {
+  max-width: 34ch;
+  text-align: center;
+  outline: none;
+}
+/* Game over happens once a game: its lines come up in order, 50 ms apart.
+   They never wait to be clickable. */
+.veil__card > * {
+  transition:
+    opacity var(--t-leave) var(--ease-out),
+    translate var(--t-leave) var(--ease-out);
+}
+.board[data-veil="none"] .veil__card > * {
+  opacity: 0;
+  translate: 0 6px;
+}
+/* The last move lands before the veil comes down over it. */
+.board[data-veil="over"] {
+  --veil-wait: calc(var(--slide) + var(--t-state));
+}
+.board[data-veil="over"] .board__veil {
+  transition-delay: var(--veil-wait);
+}
+.board[data-veil="over"] .veil__card > * {
+  transition-duration: var(--t-surface);
+  transition-delay: var(--veil-wait);
+}
+.board[data-veil="over"] .veil__card > :nth-child(2) { transition-delay: calc(var(--veil-wait) + 50ms); }
+.board[data-veil="over"] .veil__card > :nth-child(3) { transition-delay: calc(var(--veil-wait) + 100ms); }
+.board[data-veil="over"] .veil__card > :nth-child(4) { transition-delay: calc(var(--veil-wait) + 150ms); }
+.veil__title {
+  margin: 0 0 6px;
+  font-family: var(--serif);
+  font-weight: 800;
+  font-size: clamp(1.5rem, 5cqi, 2.4rem);
+  line-height: 1.1;
+  letter-spacing: -0.02em;
+  text-wrap: balance;
+}
+.veil__text {
+  margin: 0 0 14px;
+  color: var(--ivory-ink);
+  text-wrap: balance;
+}
+.veil__text:empty {
+  display: none;
+}
+.veil__stats {
+  display: flex;
+  justify-content: center;
+  gap: 22px;
+  margin: 0 0 18px;
+}
+.veil__stats div {
+  display: flex;
+  flex-direction: column-reverse;
+}
+.veil__stats dt {
+  font-size: 0.75rem;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  color: var(--ivory-ink);
+}
+.veil__stats dd {
+  margin: 0;
+  font-family: var(--serif);
+  font-weight: 700;
+  font-size: 1.25rem;
+}
+.veil__actions {
+  display: flex;
+  justify-content: center;
+  gap: 10px;
+}
+
+.banner {
+  position: absolute;
+  z-index: 3;
+  left: 50%;
+  top: 10px;
+  translate: -50% 0;
+  margin: 0;
+  padding: 8px 16px;
+  border-radius: 999px;
+  background: var(--oxblood);
+  color: var(--ivory);
+  font-weight: 600;
+  white-space: nowrap;
+  box-shadow: 0 0 0 1.5px rgb(243 236 221 / 0.7), 0 8px 18px rgb(0 0 0 / 0.4);
+  /* Once a game: it drops in from the top edge and leaves by the same edge. */
+  transition:
+    opacity var(--t-surface) var(--ease-out),
+    translate var(--t-surface) var(--ease-out);
+}
+@starting-style {
+  .banner {
+    opacity: 0;
+    translate: -50% -10px;
+  }
+}
+.banner--leaving {
+  opacity: 0;
+  translate: -50% -10px;
+  transition-duration: var(--t-leave);
+}
+
+.play-hint {
+  margin: 12px 0 0;
+  text-align: center;
+  font-size: 0.875rem;
+  color: var(--ivory-ink);
+}
+
+/* ---------------------------------------------------------------- buttons */
+
 .btn {
-  border: none; cursor: pointer; border-radius: 8px;
-  padding: 8px 14px; font-size: 13px; font-weight: 600;
-  background: var(--neutral); color: #fff; transition: filter .12s ease, opacity .12s ease;
-  touch-action: manipulation; /* no double-tap zoom on a control; pinch zoom stays */
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  min-height: 44px;
+  padding: 0 16px;
+  border: 0;
+  border-radius: 999px;
+  font: inherit;
+  font-weight: 600;
+  font-size: 0.95rem;
+  cursor: pointer;
+  transition:
+    background-color var(--t-press) ease,
+    box-shadow var(--t-press) ease,
+    color var(--t-press) ease,
+    scale var(--t-press) var(--ease-out);
 }
-.btn:hover { filter: brightness(1.06); }
-.btn:active { filter: brightness(.95); }
-.btn.primary { background: var(--accent); }
-.btn.subtle { background: #c9bfb3; color: #4a433c; }
-.btn:disabled { opacity: .45; cursor: default; filter: none; }
-
-.segmented-row { gap: 18px; }
-.seg-group { display: flex; flex-direction: column; gap: 4px; }
-.seg-label { font-size: 9px; font-weight: 700; letter-spacing: .6px; color: var(--subtitle); text-transform: uppercase; }
-.segmented { display: inline-flex; background: #d8cdbf; border-radius: 8px; padding: 2px; }
-.segmented button {
-  border: none; background: transparent; cursor: pointer;
-  font-size: 12px; font-weight: 600; color: #4f4840; touch-action: manipulation;
-  padding: 5px 11px; border-radius: 6px; transition: background .12s ease, color .12s ease;
+/* Press feedback: the piece gives a little under the finger. */
+.btn:active:not(:disabled) {
+  scale: 0.97;
 }
-.segmented button.active { background: #fff; color: var(--title); box-shadow: 0 1px 2px rgba(0,0,0,.12); }
+.btn:disabled {
+  cursor: not-allowed;
+}
+.btn__icon {
+  display: inline-flex;
+}
+.icon {
+  width: 1.15em;
+  height: 1.15em;
+  flex: none;
+}
 
-/* Status */
-.status-row { display: flex; align-items: center; gap: 8px; font-size: 12px; color: var(--title); font-weight: 500; }
-.dot { width: 9px; height: 9px; border-radius: 50%; background: var(--subtitle); transition: background .15s ease; }
-.dot.running { background: var(--accent); }
-.dot.thinking { background: var(--win); }
-.dot.over { background: var(--warn); }
-.aux { color: var(--subtitle); margin-left: auto; font-variant-numeric: tabular-nums; }
+/* Inked ivory: the primary action. */
+.btn--ivory {
+  background: var(--ivory);
+  color: var(--ink);
+  box-shadow: 0 2px 4px rgb(0 0 0 / 0.3), 0 6px 12px -6px rgb(0 0 0 / 0.4);
+}
+@media (hover: hover) and (pointer: fine) {
+  .btn--ivory:hover:not(:disabled) {
+    background: #fff8ea;
+  }
+}
+.btn--primary {
+  min-width: 7.2em;
+  font-size: 1.05rem;
+}
+.btn--primary[aria-pressed="true"] {
+  background: var(--brass);
+  color: var(--walnut-900);
+}
+/* Blind impression: an uninked outline on the felt. */
+.btn--ghost {
+  background: transparent;
+  color: var(--ivory);
+  box-shadow: inset 0 0 0 1.5px rgb(243 236 221 / 0.55);
+}
+@media (hover: hover) and (pointer: fine) {
+  .btn--ghost:hover:not(:disabled) {
+    background: rgb(243 236 221 / 0.08);
+    box-shadow: inset 0 0 0 1.5px var(--ivory);
+  }
+}
+.btn:disabled {
+  background: transparent;
+  color: rgb(243 236 221 / 0.42);
+  box-shadow: inset 0 0 0 1.5px rgb(243 236 221 / 0.18);
+}
+.btn--small {
+  min-height: 36px;
+  padding: 0 12px;
+  font-size: 0.875rem;
+}
 
-/* Footer */
-.footer { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; color: var(--subtitle); font-size: 12px; }
-.footer a { color: var(--accent); text-decoration: none; }
-.footer a:hover { text-decoration: underline; }
-.footer .sep { color: var(--subtitle); }
+/* ---------------------------------------------------------------- engine */
 
-@media (max-width: 380px) {
-  .header h1 { font-size: 34px; }
-  .score-card .value { font-size: 17px; }
-  .segmented-row { flex-direction: column; align-items: flex-start; gap: 10px; }
+.table--engine {
+  display: flex;
+  flex-direction: column;
+  gap: clamp(16px, 2.2vw, 24px);
+}
+.table--engine:focus {
+  outline: none;
+}
+
+.engine__head {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 12px;
+}
+.engine__title {
+  margin: 0;
+  font-family: var(--serif);
+  font-weight: 700;
+  font-size: clamp(1.35rem, 1.1rem + 0.8vw, 1.75rem);
+  letter-spacing: -0.015em;
+}
+.engine__state {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  margin: 0;
+  font-size: 0.875rem;
+  color: var(--ivory-ink);
+}
+.engine__state::before {
+  content: "";
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  background: rgb(243 236 221 / 0.45);
+}
+.engine__state[data-state="running"]::before {
+  background: var(--brass-hi);
+  box-shadow: 0 0 0 3px rgb(230 200 120 / 0.25);
+}
+.engine__state[data-state="error"]::before {
+  background: #e4806f;
+}
+
+.actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 10px;
+}
+
+/* The read: four points inlaid straight into the felt, one per direction. */
+.read {
+  padding-top: 14px;
+  border-top: 1px solid var(--felt-line);
+  /* The rows fit the width of this panel, whatever the screen around it. */
+  container: read / inline-size;
+}
+@container read (max-width: 380px) {
+  .point__btn {
+    grid-template-columns: 1.1em 5.2em minmax(0, 1fr) 4.2em;
+    gap: 6px;
+    padding: 0 4px;
+  }
+}
+.read__head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 4px 12px;
+  margin-bottom: 8px;
+}
+.read__title {
+  margin: 0;
+  font-family: var(--serif);
+  font-size: 1.125rem;
+  font-weight: 600;
+  letter-spacing: 0;
+}
+.read__for {
+  margin: 0;
+  font-size: 0.8rem;
+  color: var(--ivory-ink);
+}
+.read__summary {
+  min-height: 2.9em;
+  margin: 10px 0 0;
+  font-size: 0.875rem;
+  color: var(--ivory-ink);
+  text-wrap: pretty;
+}
+
+.points {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: grid;
+  gap: 2px;
+}
+.point__btn {
+  --len: 0;
+  width: 100%;
+  display: grid;
+  grid-template-columns: 1.4em 6.2em minmax(0, 1fr) 4.6em;
+  align-items: center;
+  gap: 10px;
+  min-height: 44px;
+  padding: 0 8px;
+  border: 0;
+  border-radius: 8px;
+  background: transparent;
+  color: var(--ivory);
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+  transition:
+    background-color var(--t-press) ease,
+    box-shadow var(--t-press) ease,
+    scale var(--t-press) var(--ease-out);
+}
+@media (hover: hover) and (pointer: fine) {
+  .point__btn:hover:not(:disabled) {
+    background: rgb(243 236 221 / 0.07);
+  }
+}
+/* Pressed tens of times a game: the give is barely there. */
+.point__btn:active:not(:disabled) {
+  scale: 0.985;
+}
+.point__btn:disabled {
+  cursor: default;
+}
+.point__rank {
+  font-family: var(--serif);
+  font-weight: 700;
+  color: var(--ivory-ink);
+  text-align: center;
+}
+.point__dir {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  font-weight: 600;
+}
+.point__arrow {
+  width: 1.05em;
+  height: 1.05em;
+}
+.point__track {
+  position: relative;
+  height: 18px;
+}
+/* A backgammon point lying on its side: wide at the rim, sharp at the tip. */
+.point__inlay {
+  position: absolute;
+  inset: 0;
+  transform-origin: left center;
+  transform: scaleX(var(--len, 0));
+  /* Re-ranked on every move while the engine plays: short, and retargets mid-way. */
+  transition: transform var(--t-state) var(--ease-out);
+}
+.point__inlay::before {
+  content: "";
+  position: absolute;
+  inset: 0;
+  clip-path: polygon(0 0, 100% 50%, 0 100%);
+  background: var(--ivory-2);
+  transition: background-color var(--t-state) ease;
+}
+.point__value {
+  font-size: 0.875rem;
+  text-align: right;
+  font-variant-numeric: tabular-nums;
+  color: var(--ivory-ink);
+}
+
+.point[data-state="best"] .point__inlay {
+  /* ivory edge, so the choice does not depend on telling red from green */
+  filter: drop-shadow(1.5px 0 0 var(--ivory)) drop-shadow(0 1.5px 0 var(--ivory)) drop-shadow(0 -1.5px 0 var(--ivory)) drop-shadow(-1.5px 0 0 var(--ivory));
+}
+.point[data-state="best"] .point__inlay::before {
+  background: var(--oxblood);
+}
+.point[data-state="best"] .point__value,
+.point[data-state="best"] .point__name {
+  color: var(--ivory);
+  font-weight: 700;
+}
+.point[data-state="best"] .point__rank {
+  color: var(--ivory);
+}
+.point[data-state="illegal"] .point__btn {
+  color: rgb(243 236 221 / 0.55);
+}
+.point[data-hint="true"] .point__btn {
+  background: rgb(201 162 74 / 0.18);
+  box-shadow: inset 0 0 0 1.5px var(--brass);
+}
+.read[data-mode="last"] .point__btn {
+  cursor: default;
+}
+
+/* Dials: speed chips and depth cubes. */
+.dials {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 14px 28px;
+}
+.dial {
+  margin: 0;
+  padding: 0;
+  border: 0;
+  min-width: 0;
+}
+.dial__label {
+  margin-bottom: 8px;
+  padding: 0;
+  font-family: var(--serif);
+  font-size: 1.125rem;
+  font-weight: 600;
+}
+.dial__options {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+.chip,
+.cube {
+  min-height: 40px;
+  border: 0;
+  font: inherit;
+  cursor: pointer;
+  color: var(--ivory);
+  background: transparent;
+  box-shadow: inset 0 0 0 1.5px rgb(243 236 221 / 0.4);
+  transition:
+    background-color var(--t-press) ease,
+    color var(--t-press) ease,
+    box-shadow var(--t-press) ease,
+    scale var(--t-press) var(--ease-out);
+}
+.chip {
+  padding: 0 12px;
+  border-radius: 999px;
+  font-size: 0.875rem;
+  font-weight: 600;
+}
+.cube {
+  width: 40px;
+  border-radius: 8px;
+  font-family: var(--serif);
+  font-weight: 800;
+  font-size: 1.1rem;
+}
+@media (hover: hover) and (pointer: fine) {
+  .chip:hover,
+  .cube:hover {
+    box-shadow: inset 0 0 0 1.5px var(--ivory);
+  }
+}
+.chip:active,
+.cube:active {
+  scale: 0.96;
+}
+.chip[aria-pressed="true"],
+.cube[aria-pressed="true"] {
+  background: var(--ivory);
+  color: var(--ink);
+  box-shadow: 0 2px 3px rgb(0 0 0 / 0.3);
+}
+
+/* Settings */
+.settings {
+  border-top: 1px solid var(--felt-line);
+  padding-top: 12px;
+}
+.settings summary {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  min-height: 36px;
+  cursor: pointer;
+  font-weight: 600;
+  list-style: none;
+}
+.settings summary::-webkit-details-marker {
+  display: none;
+}
+.settings summary::before {
+  content: "";
+  width: 7px;
+  height: 7px;
+  border-right: 2px solid currentColor;
+  border-bottom: 2px solid currentColor;
+  rotate: -45deg;
+  transition: rotate var(--t-state) var(--ease-out);
+}
+.settings[open] summary::before {
+  rotate: 45deg;
+}
+.settings__body {
+  display: grid;
+  gap: 10px;
+  padding: 8px 0 4px;
+}
+.check {
+  display: flex;
+  align-items: flex-start;
+  gap: 10px;
+  min-height: 24px;
+  cursor: pointer;
+}
+.check input {
+  width: 18px;
+  height: 18px;
+  margin: 2px 0 0;
+  accent-color: var(--brass);
+}
+.check small {
+  display: block;
+  color: var(--ivory-ink);
+  font-size: 0.8rem;
+}
+.settings__row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 10px;
+}
+.settings__note {
+  font-size: 0.8rem;
+  color: var(--ivory-ink);
+}
+
+.colophon {
+  margin-top: auto;
+  font-size: 0.8rem;
+  color: var(--ivory-ink);
+}
+.colophon p {
+  margin: 0 0 4px;
+  max-width: 60ch;
+}
+.colophon a {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  min-height: 32px;
+  color: var(--ivory);
+}
+
+/* ------------------------------------------------------------- responsive */
+
+/* Folded case: the tables stack and the bar becomes a horizontal hinge. */
+/*
+ * Layout follows the shape of the screen, not a device list.
+ * Portrait, or narrower than 560 px: one column, board first. The board is
+ * bounded by the height as well, so Play and Hint stay in the first view.
+ */
+@media (orientation: portrait), (max-width: 559px) {
+  body {
+    place-items: start center;
+  }
+  .case {
+    grid-template-columns: minmax(0, 1fr);
+    grid-template-rows: auto 16px auto;
+  }
+  .bar {
+    flex-direction: row;
+  }
+  .bar__hinge {
+    width: clamp(48px, 18%, 90px);
+    height: 56%;
+  }
+  .board {
+    width: min(100%, 680px, calc(100svh - 330px));
+    min-width: min(100%, 240px);
+  }
+  .actions .btn--primary {
+    flex: 1 1 100%;
+  }
+  .actions .btn--ghost {
+    flex: 1 1 0;
+    padding: 0 10px;
+  }
+}
+
+@media (max-width: 420px) {
+  .table {
+    padding: 12px;
+  }
+  .masthead {
+    align-items: center;
+  }
+  .tally__item--minor {
+    display: none;
+  }
+  .actions .btn--ghost {
+    flex-direction: column;
+    gap: 2px;
+    min-height: 56px;
+    font-size: 0.8rem;
+  }
+}
+
+/*
+ * Landscape, 560 px and wider (phones on their side, tablets, laptops,
+ * desktops): the open case fills one screen. The board takes whatever room
+ * the play table has left, measured by a size container rather than guessed,
+ * and the engine table scrolls inside its own half. On very large screens the
+ * case stops growing at 1000 px tall and widens in proportion.
+ */
+@media (orientation: landscape) and (min-width: 560px) {
+  body {
+    height: 100dvh;
+  }
+  .case {
+    --case-h: min(calc(100dvh - 2 * var(--pad)), 1000px);
+    width: min(100%, max(1240px, calc(var(--case-h) * 1.7)));
+    height: var(--case-h);
+    grid-template-rows: minmax(0, 1fr);
+  }
+  .table--play {
+    display: flex;
+    flex-direction: column;
+    min-height: 0;
+  }
+  .felt--board {
+    flex: 1 1 auto;
+    min-height: 0;
+    display: grid;
+    place-items: center;
+    container-type: size;
+  }
+  .board {
+    width: 100cqmin;
+  }
+  .table--engine {
+    min-height: 0;
+    overflow-y: auto;
+    overscroll-behavior: contain;
+    scrollbar-width: thin;
+    scrollbar-color: rgb(243 236 221 / 0.35) transparent;
+  }
+}
+
+/* A short phone held upright: the masthead keeps to one line so Play and Hint stay in view. */
+@media (orientation: portrait) and (max-height: 640px) {
+  .masthead {
+    flex-wrap: nowrap;
+    align-items: center;
+    gap: 12px;
+    margin-bottom: 10px;
+  }
+  .wordmark {
+    font-size: 1.45rem;
+    gap: 8px;
+  }
+  .tally {
+    gap: 12px;
+  }
+  .play-hint {
+    margin-top: 8px;
+    font-size: 0.8125rem;
+  }
+  .case {
+    grid-template-rows: auto 12px auto;
+  }
+  .board {
+    width: min(100%, calc(100svh - 305px));
+  }
+}
+
+/* A phone on its side: every pixel of height goes to the board. */
+@media (orientation: landscape) and (min-width: 560px) and (max-height: 520px) {
+  body {
+    --pad: 6px;
+  }
+  .case {
+    --rim: 8px;
+    grid-template-columns: minmax(0, 1fr) 12px minmax(0, 1fr);
+    border-radius: 14px;
+  }
+  .table {
+    padding: 10px;
+  }
+  .masthead {
+    align-items: center;
+    gap: 4px 14px;
+    margin-bottom: 8px;
+  }
+  .wordmark {
+    font-size: 1.4rem;
+    gap: 8px;
+  }
+  .tally {
+    gap: 14px;
+  }
+  .tally dd {
+    font-size: 1.05rem;
+  }
+  .tally__item--minor,
+  .play-hint {
+    display: none;
+  }
+}
+
+/*
+ * Reduced motion: fewer and gentler, not none. Nothing travels, grows or leans;
+ * what changes still fades, so a new cube, a merge, the hint and the veil stay
+ * readable as changes. main.ts sets --slide to 0, so tiles jump to their cells.
+ */
+@media (prefers-reduced-motion: reduce) {
+  .tile {
+    transition: none;
+  }
+  .tile--new,
+  .tile--merged {
+    animation: fade-in var(--t-state) ease-out var(--enter, 0ms) both;
+  }
+  .tile--new::after {
+    animation: none;
+  }
+  .board--nudge {
+    animation: none;
+  }
+  .board--nudge::after {
+    animation: edge-shown 360ms ease-out;
+  }
+  .board__hint,
+  .board__hint[data-on="true"],
+  .board[data-veil="none"] .veil__card > * {
+    translate: none;
+  }
+  .veil__card > * {
+    transition-delay: 0ms !important;
+  }
+  .point__inlay,
+  .settings summary::before {
+    transition: none;
+  }
+  .btn:active:not(:disabled),
+  .point__btn:active:not(:disabled),
+  .chip:active,
+  .cube:active {
+    scale: none;
+  }
+  @starting-style {
+    .banner {
+      translate: -50% 0;
+    }
+  }
+  .banner--leaving {
+    translate: -50% 0;
+  }
+}
+@keyframes fade-in {
+  from {
+    opacity: 0;
+  }
+}
+
+@media (forced-colors: active) {
+  .tile {
+    border: 2px solid CanvasText;
+  }
+  .point[data-state="best"] .point__inlay::before {
+    background: Highlight;
+  }
+  .point__inlay::before {
+    background: CanvasText;
+  }
 }
