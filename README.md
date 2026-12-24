@@ -1,17 +1,8 @@
-# 2048 Game (SwiftUI app)
-
-This is a simple game to demonstrate the new SwiftUI framework.
-
-> Note that the game algorithm may have issues, and this is still WIP.
-
 # 2048 AI
 
-An AI made for the game 2048.
-The AI can reach 16384 most of the time and sometimes even reach 32768.
+The game 2048 for iPhone, iPad, Mac and the web, with a C++ engine that can play it and shows how it ranks the four moves. Play it in the browser: <https://tranlynhathao.github.io/SwiftUI2048-AI/>.
 
-The AI reached the 32768 tile in the browser version after 5 attempts and achieved the score of 630032. Below is the screenshot of that game.
-
-> Note Demo without AI
+> Demo of manual play, without the AI
 > ![Demo](input.gif)
 
 ## Supported Platforms
@@ -127,3 +118,13 @@ npm run build:wasm   # C++ -> WASM (requires em++ from emsdk)
 npm run test         # WASM boundary self-tests
 npm run dev          # local dev at /SwiftUI2048-AI/
 ```
+
+## Credits
+
+This project builds on three others, all under the MIT licence:
+
+- [unixzii/SwiftUI-2048](https://github.com/unixzii/SwiftUI-2048) by Cyandev: the SwiftUI game the native apps started from.
+- [ziap/2048-ai](https://github.com/ziap/2048-ai) by Zap: the Expectimax engine the C++ core was adapted from.
+- [nneonneo/2048-ai](https://github.com/nneonneo/2048-ai) by Robert Xiao and contributors: the heuristic weights.
+
+Their copyright notices are in [`THIRD_PARTY_NOTICES.md`](THIRD_PARTY_NOTICES.md).
