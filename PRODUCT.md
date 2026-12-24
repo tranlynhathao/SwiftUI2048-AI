@@ -46,7 +46,6 @@ One C++ engine runs everywhere: compiled natively into the macOS and iOS apps an
 ## Evidence on Hand
 
 - `input.gif`: a recording of manual play without the AI.
-- The README states that the AI reached the 32768 tile in the browser after 5 attempts with a score of 630032. This has not been re-measured; do not repeat it in the interface as a claim.
 - No user counts, testimonials or benchmarks exist; none may be invented. Engine benchmarks produced in this repository may be cited with their method.
 
 ## Product Principles
